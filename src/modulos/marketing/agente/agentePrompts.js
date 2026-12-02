@@ -1,12 +1,11 @@
-import { PLANES } from "../../../configuracion/planesConfig";
+import { textoPlanesWeb } from "../../../configuracion/planesWeb";
 import MARCA from "@cerebro/marca.md?raw";
 import { GUIA_GANCHOS } from "./ganchos";
 
-const fmt = (n) => "$" + Number(n).toLocaleString("es-CO");
+const PLANES_TXT = textoPlanesWeb();
 
-const PLANES_TXT = Object.entries(PLANES)
-  .map(([id, p]) => `- ${p.nombre} (${id}): ${fmt(p.precio_por_persona)} por persona. ${p.descripcion}. ${p.notas || ""}`)
-  .join("\n");
+// Lo que pide el usuario manda sobre el contexto general
+const FIDELIDAD = `Si el pedido trae planes, precios o datos concretos, úsalos tal cual y no agregues planes, precios ni actividades que el pedido no mencione.`;
 
 // El contexto de marca vive en cerebro/marca.md (ahí se edita). {{PLANES}} se llena con los planes vigentes.
 export const SISTEMA_AGENTE = MARCA.replace("{{PLANES}}", PLANES_TXT).trim();
@@ -21,12 +20,19 @@ export const MODOS = {
     formato: "json",
     construirPrompt: (tema, ctx = {}) => `Crea un carrusel viral de Instagram para Earth Park sobre: ${tema || "un tema que tú elijas, de alto valor guardable"}.
 
+${FIDELIDAD}
+
 Reglas del carrusel:
 1. Slide 1 = portada con un gancho PROFESIONAL siguiendo la guía de abajo. Da además 3 hooks alternativos con fórmulas distintas.
 2. Entre 6 y 8 slides en total, una idea por slide, máximo 25 palabras por slide, con micro-cliffhangers entre slides.
 3. Valor guardable (guías, listas, qué empacar, rutas, cuánto cuesta, errores). La marca es protagonista de la historia, no un anuncio.
 4. Última slide: CTA (guardar, compartir o comentar una palabra).
-5. En cada título, marca entre *asteriscos* de 1 a 3 palabras para resaltarlas.
+5. En cada título, marca entre *asteriscos* de 1 a 3 palabras para resaltarlas (no más: el resaltado pierde fuerza si se abusa).
+5b. Diseño con ritmo y sin saturar: títulos cortos y con fuerza (máximo 8 palabras), texto de apoyo de una o dos frases.
+   - "etiqueta": 2 a 4 palabras en mayúsculas sostenidas que ubican la slide (ej. "PLAN 2 DÍAS · 1 NOCHE", "PASO 1"). Opcional.
+   - "dato": cuando la slide tenga una cifra protagonista (precio, duración, número), ponla aparte: {"valor":"$543.000","detalle":"por persona"}. Opcional.
+   - "items": máximo 4, de 2 a 7 palabras cada uno.
+   - En la última slide, "boton": el texto del botón de acción (ej. "Escríbenos al 322 869 7438").
 6. Cada slide lleva una imagen de fondo. Para cada una decide qué impacta más:
    - "drive": una foto REAL de Earth Park. Úsala siempre que la slide muestre el lugar, las cabañas, la comida, el embalse,
      las actividades o personas en el parque (nunca muestres el parque con imágenes inventadas: sería engañar al cliente).
@@ -46,7 +52,7 @@ Reglas del carrusel:
 ${GUIA_GANCHOS}
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin bloques de código:
-{"hooks_alternativos":["...","...","..."],"slides":[{"tipo":"portada|contenido|lista|cta","titulo":"...","texto":"...","items":["..."],"fondo":"drive|ia|collage","categoria_foto":"...","prompt_ia":"... (solo si fondo es ia)","foto":"qué debe mostrar el fondo, en una frase"}],"caption":"...","hashtags":["#..."],"palabra_comentar":"...","mejor_momento":"día y hora sugeridos"}
+{"hooks_alternativos":["...","...","..."],"slides":[{"tipo":"portada|contenido|lista|cta","etiqueta":"...","titulo":"...","texto":"...","dato":{"valor":"...","detalle":"..."},"items":["..."],"boton":"... (solo en la última)","fondo":"drive|ia|collage","categoria_foto":"...","prompt_ia":"... (solo si fondo es ia)","foto":"qué debe mostrar el fondo, en una frase"}],"caption":"...","hashtags":["#..."],"palabra_comentar":"...","mejor_momento":"día y hora sugeridos"}
 Usa comillas simples dentro de los textos si necesitas citar algo; nunca comillas dobles dentro de los valores.`,
   },
 
@@ -58,6 +64,7 @@ Usa comillas simples dentro de los textos si necesitas citar algo; nunca comilla
     usaWeb: false,
     formato: "json",
     construirPrompt: (tema) => `Crea una secuencia de historias de Instagram para conseguir leads de Earth Park. Objetivo u oferta: ${tema || "reservas para la temporada de fin de año"}.
+${FIDELIDAD}
 
 Reglas:
 1. Entre 5 y 7 historias con este arco: gancho → problema/deseo → valor → prueba social → oferta → CTA.

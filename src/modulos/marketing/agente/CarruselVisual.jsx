@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
-  Upload, Download, Share2, Loader2, ImageOff, Wand2, Images, AlertCircle, LayoutGrid,
+  Upload, Download, Share2, Loader2, ImageOff, Wand2, Images, AlertCircle, LayoutGrid, Type, X,
 } from "lucide-react";
 import SelectorFotos from "../comun/SelectorFotos";
 import { TEMAS } from "../animado/motor";
@@ -42,8 +42,9 @@ const promptIA = (s, variante) =>
  * autoIA: si es true, genera de una vez las imágenes IA (solo para carruseles recién creados,
  * para no gastar al abrir uno viejo del historial).
  */
-export default function CarruselVisual({ carrusel, autoIA = false, planId = null, resultadoId = null }) {
-  const slides = carrusel.slides || [];
+export default function CarruselVisual({ carrusel, autoIA = false, planId = null, resultadoId = null, slidesEditados = null, onEditarSlide = null, caption = null }) {
+  const slides = slidesEditados || carrusel.slides || [];
+  const [editando, setEditando] = useState(null); // índice de la slide con el editor de texto abierto
   const total = slides.length;
 
   // Por slide: { modo: "drive"|"ia"|"propia"|"collage", opciones, idx, elegida, collage, propia, ia: {url, cargando, error, variante} }
@@ -138,11 +139,14 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
 
   // Solo redibuja cuando cambia lo que se ve (no por el estado "cargando")
   const firmas = fondos.map((f) => `${f.modo}|${f.idx}|${f.elegida?.id}|${(f.collage || []).map((x) => x.id)}|${f.propia}|${f.ia.url}|${!!f.ia.error}`).join("§") + color;
+  const textos = JSON.stringify(slides.map(({ etiqueta, titulo, texto, dato, items, boton }) => [etiqueta, titulo, texto, dato, items, boton]));
   useEffect(() => {
-    if (preparando) return;
-    fondos.forEach((f, i) => dibujar(i, f));
+    if (preparando) return undefined;
+    // Pequeña espera para no redibujar con cada letra mientras se edita
+    const id = setTimeout(() => fondos.forEach((f, i) => dibujar(i, f)), 180);
+    return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firmas, preparando, dibujar]);
+  }, [firmas, textos, preparando, dibujar]);
 
   /* ─── Acciones ─── */
   const elegirFotos = (fotos) => {
@@ -189,7 +193,7 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
     setEnvio({ cargando: true });
     try {
       const archivos = await Promise.all(canvases.current.slice(0, total).map(canvasAJpeg));
-      await enviarALu(planId, { tipo: "carrusel", archivos, caption: captionCompleto(carrusel.caption, carrusel.hashtags),
+      await enviarALu(planId, { tipo: "carrusel", archivos, caption: captionCompleto(caption ?? carrusel.caption, carrusel.hashtags),
         tema: String(slides[0]?.titulo || "Carrusel").replace(/\*/g, ""), resultadoId });
       setEnvio({ ok: true });
     } catch (e) {
@@ -296,6 +300,12 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
                     <Wand2 className="w-3 h-3" /> IA
                   </button>
                 )}
+                {onEditarSlide && (
+                  <button onClick={() => setEditando(editando === i ? null : i)}
+                    className={`flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border ${editando === i ? "text-amber-200 border-amber-400/70 bg-amber-400/10" : "text-amber-300 border-amber-500/40"}`} title="Editar el texto de esta slide">
+                    <Type className="w-3 h-3" /> Texto
+                  </button>
+                )}
                 <label className="p-1.5 text-sky-300 hover:text-sky-200 cursor-pointer ml-auto" title="Subir mi foto">
                   <Upload className="w-3.5 h-3.5" />
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => subirFoto(i, e.target.files?.[0])} />
@@ -305,6 +315,9 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
                   <Download className="w-4 h-4" />
                 </button>
               </div>
+              {editando === i && onEditarSlide && (
+                <EditorTexto slide={s} ultima={i === total - 1} onCambiar={(c) => onEditarSlide(i, c)} onCerrar={() => setEditando(null)} />
+              )}
               {s.foto && <p className="text-[10px] text-gray-500 italic leading-snug">{f?.sugeridoIA ? "✨ IA sugerida: " : "📷 Ideal: "}{s.foto}</p>}
             </div>
           );
@@ -314,6 +327,40 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
         <SelectorFotos titulo={selector.multiple ? `Collage para la slide ${selector.i + 1}` : `Foto para la slide ${selector.i + 1}`}
           categoriaSugerida={slides[selector.i]?.categoria_foto} multiple={selector.multiple}
           onElegir={elegirFotos} onCerrar={() => setSelector(null)} />
+      )}
+    </div>
+  );
+}
+
+const campoTxt = "w-full !bg-black/40 !border !border-white/10 !rounded-md !px-2 !py-1.5 text-base sm:text-xs text-white focus:outline-none focus:!border-amber-400/60";
+
+/** Editor del texto de una slide. *palabra* = resaltada en el color del tema. */
+function EditorTexto({ slide, ultima, onCambiar, onCerrar }) {
+  const dato = slide.dato || {};
+  return (
+    <div className="space-y-2 rounded-lg p-2 border border-amber-500/30 bg-black/30">
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] text-amber-200 font-semibold">Editar texto</p>
+        <button onClick={onCerrar} className="text-gray-400 hover:text-white" aria-label="Cerrar"><X className="w-3.5 h-3.5" /></button>
+      </div>
+      <label className="block"><span className="text-[10px] text-gray-400">Etiqueta (arriba, corta)</span>
+        <input className={campoTxt} value={slide.etiqueta || ""} onChange={(e) => onCambiar({ etiqueta: e.target.value })} placeholder="PLAN 2 DÍAS · 1 NOCHE" /></label>
+      <label className="block"><span className="text-[10px] text-gray-400">Título · *palabra* = resaltada</span>
+        <textarea rows={2} className={campoTxt} value={slide.titulo || ""} onChange={(e) => onCambiar({ titulo: e.target.value })} /></label>
+      <label className="block"><span className="text-[10px] text-gray-400">Texto</span>
+        <textarea rows={2} className={campoTxt} value={slide.texto || ""} onChange={(e) => onCambiar({ texto: e.target.value })} /></label>
+      <div className="grid grid-cols-[1fr_1fr] gap-1.5">
+        <label className="block"><span className="text-[10px] text-gray-400">Dato grande</span>
+          <input className={campoTxt} value={dato.valor || ""} onChange={(e) => onCambiar({ dato: { ...dato, valor: e.target.value } })} placeholder="$543.000" /></label>
+        <label className="block"><span className="text-[10px] text-gray-400">Detalle</span>
+          <input className={campoTxt} value={dato.detalle || ""} onChange={(e) => onCambiar({ dato: { ...dato, detalle: e.target.value } })} placeholder="por persona" /></label>
+      </div>
+      <label className="block"><span className="text-[10px] text-gray-400">Lista (una por línea, máximo 4)</span>
+        <textarea rows={3} className={campoTxt} value={(slide.items || []).join("\n")}
+          onChange={(e) => onCambiar({ items: e.target.value.split("\n").map((x) => x.trimStart()).filter((x, k, arr) => x || k === arr.length - 1) })} /></label>
+      {ultima && (
+        <label className="block"><span className="text-[10px] text-gray-400">Botón</span>
+          <input className={campoTxt} value={slide.boton || ""} onChange={(e) => onCambiar({ boton: e.target.value })} placeholder="Escríbenos al 322 869 7438" /></label>
       )}
     </div>
   );

@@ -62,8 +62,19 @@ function Markdown({ texto }) {
 }
 
 /* ─── Resultados por modo ──────────────────────────────────── */
-function ResultadoCarrusel({ r, nuevo, planId, resultadoId }) {
-  const caption = `${r.caption || ""}\n\n${(r.hashtags || []).join(" ")}`.trim();
+function ResultadoCarrusel({ r, nuevo, planId, resultadoId, onGuardar }) {
+  // Copia editable del texto (las fotos elegidas no se pierden al editar)
+  const [slides, setSlides] = useState(r.slides || []);
+  const [cap, setCap] = useState(r.caption || "");
+  const [cambios, setCambios] = useState(false);
+  useEffect(() => { setSlides(r.slides || []); setCap(r.caption || ""); setCambios(false); }, [r]);
+  useEffect(() => {
+    if (!cambios || !resultadoId || !onGuardar) return undefined;
+    const id = setTimeout(() => { onGuardar(resultadoId, { ...r, slides, caption: cap }); setCambios(false); }, 1200);
+    return () => clearTimeout(id);
+  }, [slides, cap, cambios, resultadoId, onGuardar, r]);
+  const editarSlide = (i, c) => { setSlides((ss) => ss.map((s, j) => (j === i ? { ...s, ...c } : s))); setCambios(true); };
+  const caption = `${cap}\n\n${(r.hashtags || []).join(" ")}`.trim();
   return (
     <div className="space-y-5">
       {r.hooks_alternativos?.length > 0 && (
@@ -72,13 +83,15 @@ function ResultadoCarrusel({ r, nuevo, planId, resultadoId }) {
           {r.hooks_alternativos.map((h, i) => <p key={i} className="text-sm text-gray-200">{i + 1}. {h}</p>)}
         </div>
       )}
-      <CarruselVisual carrusel={r} autoIA={nuevo} planId={planId} resultadoId={resultadoId} />
+      <CarruselVisual carrusel={r} autoIA={nuevo} planId={planId} resultadoId={resultadoId}
+        slidesEditados={slides} onEditarSlide={editarSlide} caption={cap} />
       <div className="rounded-xl p-4 space-y-3" style={tarjeta}>
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wide">Caption + hashtags</p>
           <CopiarBtn texto={caption} />
         </div>
-        <p className="text-sm text-gray-200 whitespace-pre-line">{r.caption}</p>
+        <textarea value={cap} onChange={(e) => { setCap(e.target.value); setCambios(true); }} rows={5}
+          className="w-full !bg-black/30 !border !border-white/10 !rounded-lg !px-3 !py-2 text-base sm:text-sm text-gray-200" aria-label="Caption" />
         <p className="text-xs text-emerald-300/80">{(r.hashtags || []).join(" ")}</p>
         <div className="flex flex-wrap gap-4 text-xs text-gray-400 pt-1">
           {r.palabra_comentar && <span>💬 Palabra para comentar: <b className="text-white">{r.palabra_comentar}</b></span>}
@@ -132,8 +145,8 @@ function ResultadoHistorias({ r }) {
   );
 }
 
-function Resultado({ modo, resultado, nuevo, planId, resultadoId }) {
-  if (modo === "carrusel") return <ResultadoCarrusel r={resultado} nuevo={nuevo} planId={planId} resultadoId={resultadoId} />;
+function Resultado({ modo, resultado, nuevo, planId, resultadoId, onGuardar }) {
+  if (modo === "carrusel") return <ResultadoCarrusel r={resultado} nuevo={nuevo} planId={planId} resultadoId={resultadoId} onGuardar={onGuardar} />;
   if (modo === "historias") return <ResultadoHistorias r={resultado} />;
   const md = resultado?.markdown || "";
   return (
@@ -154,14 +167,15 @@ export default function AgentePage() {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(null);
   const [actual, setActual] = useState(null); // { modo, tema, resultado }
-  const { items: todos, guardar, borrar } = useAgenteHistorial();
+  const { items: todos, guardar, borrar, actualizar } = useAgenteHistorial();
   const items = todos.filter((i) => MODOS[i.modo]); // los guiones de video se ven en su propia página
 
   // Si la publicación del plan ya se produjo, abrir ese resultado
   const resultadoId = params.get("resultado");
   useEffect(() => {
     const it = resultadoId && todos.find((i) => i.id === resultadoId);
-    if (it) setActual({ id: it.id, modo: it.modo, tema: it.tema, resultado: it.resultado });
+    // (si ya está abierto, no se reemplaza: así no se pierden las fotos elegidas al guardar ediciones)
+    if (it) setActual((a) => (a?.id === it.id ? a : { id: it.id, modo: it.modo, tema: it.tema, resultado: it.resultado }));
   }, [resultadoId, todos]);
 
   const modo = MODOS[modoId];
@@ -249,7 +263,7 @@ export default function AgentePage() {
         </div>
       )}
 
-      {actual && <Resultado modo={actual.modo} resultado={actual.resultado} nuevo={!!actual.nuevo} planId={planId} resultadoId={actual.id} />}
+      {actual && <Resultado modo={actual.modo} resultado={actual.resultado} nuevo={!!actual.nuevo} planId={planId} resultadoId={actual.id} onGuardar={actualizar} />}
 
       {/* Historial */}
       {items.length > 0 && (
