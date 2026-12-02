@@ -20,7 +20,7 @@ import { promptOrdenarGuion } from "./guionPrompt";
 import { PROMO_HOLLYWOOD, PROYECTO_VACIO } from "./plantillas";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-5";
 const BASE = import.meta.env.BASE_URL || "/";
 const MODO = "guion_propio";
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";

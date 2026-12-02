@@ -293,7 +293,7 @@ Responde SOLO un JSON: {"coincide":true|false,"problema":"en español, corto (va
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "claude-sonnet-4-5",
+      model: "claude-sonnet-5-5",
       max_tokens: 700,
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await blobABase64(blob) } },

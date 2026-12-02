@@ -30,7 +30,7 @@ function proximoLunes() {
 async function preguntarClaude(prompt) {
   const res = await fetch(WORKER_URL, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "claude-sonnet-4-5", max_tokens: 1500, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 1500, messages: [{ role: "user", content: prompt }] }),
   });
   if (!res.ok) throw new Error(`Worker error ${res.status}`);
   const d = await res.json();

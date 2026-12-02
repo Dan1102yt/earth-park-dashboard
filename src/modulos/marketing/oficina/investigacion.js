@@ -72,7 +72,7 @@ Responde ÚNICAMENTE con JSON válido:
 Ordena "acciones" de mayor a menor prioridad (máximo 6). Usa comillas simples dentro de los textos; nunca comillas dobles dentro de los valores.`;
 
   const data = await llamarClaudeStream(WORKER_URL, {
-    model: "claude-sonnet-4-5", max_tokens: 12000, system: SISTEMA_AGENTE,
+    model: "claude-sonnet-5-5", max_tokens: 12000, system: SISTEMA_AGENTE,
     tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }],
     messages: [{ role: "user", content: prompt }],
   });

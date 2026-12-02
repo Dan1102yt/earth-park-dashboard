@@ -4,7 +4,7 @@ import { extraerObjetoJSON } from "../agente/agenteApi";
 import { GUIA_GANCHOS } from "../agente/ganchos";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-5";
 
 const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 

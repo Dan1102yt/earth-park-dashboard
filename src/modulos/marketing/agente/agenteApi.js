@@ -1,6 +1,6 @@
 import { SISTEMA_AGENTE } from "./agentePrompts";
 
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-5";
 
 function limpiarMarkdown(texto) {
   return texto.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();

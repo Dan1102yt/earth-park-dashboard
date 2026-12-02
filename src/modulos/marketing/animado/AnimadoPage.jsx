@@ -13,7 +13,7 @@ import { exportarVideo } from "./exportar";
 import { listarVoces, generarVoz, construirPista, contextoAudio } from "./voz";
 import { GUION_EJEMPLO } from "./ejemplo";
 
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-5";
 const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
 const campo = "block w-full min-w-0 rounded-lg bg-black/30 border border-emerald-900/50 px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-emerald-600";
 

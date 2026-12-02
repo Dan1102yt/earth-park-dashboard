@@ -5,7 +5,7 @@ import { calcularIngresos } from "../../compartido/utilidades/calcularInsumos";
 import { supabase } from "../../compartido/lib/supabaseClient";
 import { Bot, Send, User, Loader2, Sparkles, RotateCcw } from "lucide-react";
 
-const MODEL    = "claude-sonnet-4-5";
+const MODEL    = "claude-sonnet-5-5";
 const USUARIO  = "earth-park-owner";
 const TABLE    = "chat_historial";
 
