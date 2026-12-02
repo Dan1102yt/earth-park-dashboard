@@ -4,6 +4,8 @@
 // Todo se guarda en Supabase Storage para no volver a pagar por lo mismo.
 import { supabase } from "../../../compartido/lib/supabaseClient";
 import { obtenerCategorias, buscarCategoria, urlsFoto, obtenerFotos } from "../agente/fotosCarrusel";
+import { llamarClaudeStream } from "../agente/agenteApi";
+import { MODELO_CLAUDE } from "../../../configuracion/modelosIA";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
 
@@ -289,20 +291,14 @@ Señalamientos:
 ${lista}
 
 Responde SOLO un JSON: {"coincide":true|false,"problema":"en español, corto (vacío si coincide)","correccion":"en inglés: qué cambiar en la imagen para que coincida (vacío si coincide)","puntos":{"0":{"x":0.5,"y":0.4}}}`;
-  const res = await fetch(WORKER_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "claude-sonnet-5-5",
-      max_tokens: 700,
-      messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await blobABase64(blob) } },
-        { type: "text", text: instrucciones },
-      ] }],
-    }),
+  const data = await llamarClaudeStream(WORKER_URL, {
+    model: MODELO_CLAUDE,
+    max_tokens: 700,
+    messages: [{ role: "user", content: [
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await blobABase64(blob) } },
+      { type: "text", text: instrucciones },
+    ] }],
   });
-  if (!res.ok) throw new Error(`Verificación: ${await errorDe(res)}`);
-  const data = await res.json();
   const texto = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const ini = texto.indexOf("{"), fin = texto.lastIndexOf("}");
   let r = null;

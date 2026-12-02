@@ -7,6 +7,7 @@ import { GUIA_GANCHOS } from "../agente/ganchos";
 import { supabase } from "../../../compartido/lib/supabaseClient";
 import IVAN from "@cerebro/ivan.md?raw";
 import { kpisParaIvan } from "./kpisRedes";
+import { MODELO_CLAUDE } from "../../../configuracion/modelosIA";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
 export const DIAS_ENTRE_INFORMES = 7;
@@ -72,7 +73,7 @@ Responde ÚNICAMENTE con JSON válido:
 Ordena "acciones" de mayor a menor prioridad (máximo 6). Usa comillas simples dentro de los textos; nunca comillas dobles dentro de los valores.`;
 
   const data = await llamarClaudeStream(WORKER_URL, {
-    model: "claude-sonnet-5-5", max_tokens: 12000, system: SISTEMA_AGENTE,
+    model: MODELO_CLAUDE, max_tokens: 12000, system: SISTEMA_AGENTE,
     tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }],
     messages: [{ role: "user", content: prompt }],
   });

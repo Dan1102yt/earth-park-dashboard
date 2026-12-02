@@ -5,7 +5,8 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Download, Images, Upload, Sparkles, ShieldCheck, Loader2, Check, X, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../../compartido/lib/supabaseClient";
 import SelectorFotos from "../comun/SelectorFotos";
-import { extraerObjetoJSON } from "../agente/agenteApi";
+import { extraerObjetoJSON, llamarClaudeStream } from "../agente/agenteApi";
+import { MODELO_CLAUDE } from "../../../configuracion/modelosIA";
 import { PLANES } from "../../../configuracion/planesConfig";
 import GUIA from "@cerebro/cavipetrol.md?raw";
 import {
@@ -28,12 +29,7 @@ function proximoLunes() {
 }
 
 async function preguntarClaude(prompt) {
-  const res = await fetch(WORKER_URL, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 1500, messages: [{ role: "user", content: prompt }] }),
-  });
-  if (!res.ok) throw new Error(`Worker error ${res.status}`);
-  const d = await res.json();
+  const d = await llamarClaudeStream(WORKER_URL, { model: MODELO_CLAUDE, max_tokens: 1500, messages: [{ role: "user", content: prompt }] });
   const obj = extraerObjetoJSON((d.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
   if (!obj) throw new Error("La IA respondió algo que no se pudo leer. Intenta de nuevo.");
   return obj;

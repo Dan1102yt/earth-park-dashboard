@@ -1,6 +1,9 @@
 import { SISTEMA_AGENTE } from "./agentePrompts";
+import { MODELO_CLAUDE } from "../../../configuracion/modelosIA";
 
-const MODEL = "claude-sonnet-5-5";
+const MODEL = MODELO_CLAUDE;
+
+const WORKER_POR_DEFECTO = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
 
 function limpiarMarkdown(texto) {
   return texto.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
@@ -33,17 +36,7 @@ export async function llamarAgente(workerUrl, modo, tema, ctx = {}) {
     body.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }];
   }
 
-  const res = await fetch(workerUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Worker error ${res.status}: ${err.substring(0, 300)}`);
-  }
-
-  const data = await res.json();
+  const data = await llamarClaudeStream(workerUrl, body);
   // Con búsqueda web la respuesta trae varios bloques; unimos solo los de texto.
   const texto = (data?.content || [])
     .filter((b) => b.type === "text")
@@ -66,11 +59,16 @@ export async function llamarAgente(workerUrl, modo, tema, ctx = {}) {
  * Devuelve { content: [...] } igual que una respuesta normal.
  */
 export async function llamarClaudeStream(workerUrl, cuerpo) {
-  const res = await fetch(workerUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...cuerpo, stream: true }),
-  });
+  let res;
+  try {
+    res = await fetch(workerUrl || WORKER_POR_DEFECTO, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: MODELO_CLAUDE, ...cuerpo, stream: true }),
+    });
+  } catch {
+    throw new Error("No hubo respuesta del servidor. Revisa tu internet e intenta de nuevo.");
+  }
   if (!res.ok || !res.body) throw new Error(`Worker error ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
   const bloques = [];
   const lector = res.body.getReader();

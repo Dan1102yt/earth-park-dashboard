@@ -7,7 +7,8 @@ import {
   Copy, Check, History, Trash2, Music, Mic, Volume2, VolumeX, RefreshCw, Wand2, Image as ImageIcon, Images, Film, DollarSign,
 } from "lucide-react";
 import { SISTEMA_AGENTE } from "../agente/agentePrompts";
-import { extraerObjetoJSON } from "../agente/agenteApi";
+import { extraerObjetoJSON, llamarClaudeStream } from "../agente/agenteApi";
+import { MODELO_CLAUDE } from "../../../configuracion/modelosIA";
 import { useAgenteHistorial } from "../agente/useAgenteHistorial";
 import { obtenerCategorias } from "../agente/fotosCarrusel";
 import { TEMAS, ANCHO, ALTO, cargarRecursos } from "../animado/motor";
@@ -21,7 +22,7 @@ import {
   descargarBlob, blobABase64, posicionar, aJpegReferencia, verificarFotograma, fotoDriveElegida, PRECIO_VERIFICACION, PRECIO_IMAGEN, PRECIO_SEG_VIDEO, SEG_VIDEO_ESTIMADOS,
 } from "./visuales";
 
-const MODEL = "claude-sonnet-5-5";
+const MODEL = MODELO_CLAUDE;
 const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
 const campo = "block w-full min-w-0 rounded-lg bg-black/30 border border-emerald-900/50 px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-emerald-600";
 const usd = (v) => `US$${(v || 0).toFixed(2)}`;
@@ -45,16 +46,10 @@ const IDEAS = [
 ];
 
 async function pedirGuion(workerUrl, tema, opciones) {
-  const res = await fetch(workerUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL, max_tokens: 8000, system: SISTEMA_AGENTE,
-      messages: [{ role: "user", content: promptCine(tema, opciones) }],
-    }),
+  const data = await llamarClaudeStream(workerUrl, {
+    model: MODEL, max_tokens: 8000, system: SISTEMA_AGENTE,
+    messages: [{ role: "user", content: promptCine(tema, opciones) }],
   });
-  if (!res.ok) throw new Error(`Worker error ${res.status}: ${(await res.text()).substring(0, 300)}`);
-  const data = await res.json();
   const texto = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const g = extraerObjetoJSON(texto);
   if (!g?.escenas?.length) throw new Error("No se pudo interpretar el guion. Intenta de nuevo.");

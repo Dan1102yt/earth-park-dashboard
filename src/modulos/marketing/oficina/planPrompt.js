@@ -1,21 +1,16 @@
 // El Estratega arma el plan semanal y ajusta propuestas según lo que digas en la reunión.
 import { SISTEMA_AGENTE } from "../agente/agentePrompts";
-import { extraerObjetoJSON } from "../agente/agenteApi";
+import { extraerObjetoJSON, llamarClaudeStream } from "../agente/agenteApi";
+import { MODELO_CLAUDE } from "../../../configuracion/modelosIA";
 import { GUIA_GANCHOS } from "../agente/ganchos";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
-const MODEL = "claude-sonnet-5-5";
+const MODEL = MODELO_CLAUDE;
 
 const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
 async function preguntar(prompt, max = 4000) {
-  const res = await fetch(WORKER_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: max, system: SISTEMA_AGENTE, messages: [{ role: "user", content: prompt }] }),
-  });
-  if (!res.ok) throw new Error(`Worker error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = await res.json();
+  const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: max, system: SISTEMA_AGENTE, messages: [{ role: "user", content: prompt }] });
   const texto = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const obj = extraerObjetoJSON(texto);
   if (!obj) throw new Error("El agente respondió algo que no se pudo leer. Intenta de nuevo.");

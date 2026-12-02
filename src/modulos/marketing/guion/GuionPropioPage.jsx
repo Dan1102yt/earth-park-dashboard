@@ -6,7 +6,8 @@ import { ArrowLeft, Play, Pause, Mic, Music, Download, Plus, Trash2, Wand2, Save
 import { createPortal } from "react-dom";
 import { listarVoces, generarVoz, contextoAudio } from "../animado/voz";
 import { exportarVideo } from "../animado/exportar";
-import { extraerObjetoJSON } from "../agente/agenteApi";
+import { extraerObjetoJSON, llamarClaudeStream } from "../agente/agenteApi";
+import { MODELO_CLAUDE } from "../../../configuracion/modelosIA";
 import { useAgenteHistorial } from "../agente/useAgenteHistorial";
 import ElegirFoto from "../../comercial/ElegirFoto";
 import ExploradorDrive from "../comun/ExploradorDrive";
@@ -20,7 +21,7 @@ import { promptOrdenarGuion } from "./guionPrompt";
 import { PROMO_HOLLYWOOD, PROYECTO_VACIO } from "./plantillas";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
-const MODEL = "claude-sonnet-5-5";
+const MODEL = MODELO_CLAUDE;
 const BASE = import.meta.env.BASE_URL || "/";
 const MODO = "guion_propio";
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
@@ -221,13 +222,7 @@ export default function GuionPropioPage() {
     setOcupado("ia");
     setError("");
     try {
-      const res = await fetch(WORKER_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages: [{ role: "user", content: promptOrdenarGuion(texto) }] }),
-      });
-      if (!res.ok) throw new Error(`Servidor ${res.status}`);
-      const data = await res.json();
+      const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: 4000, messages: [{ role: "user", content: promptOrdenarGuion(texto) }] });
       const g = extraerObjetoJSON((data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
       if (!g?.escenas?.length) throw new Error("No se pudo leer el guion. Revisa que tenga locución por escena.");
       nuevoDesde({ titulo: g.titulo || "Video", cta: g.cta || "Reserva tu cupo", musica_sugerida: g.musica_sugerida || "", escenas: g.escenas.map((e) => ({ ...e, fotos: [] })) });

@@ -9,6 +9,7 @@ import Badge from "../../compartido/componentes/Badge";
 import ConfirmDialog from "../../compartido/componentes/ConfirmDialog";
 import EmptyState from "../../compartido/componentes/EmptyState";
 import ImportarDatos from "../../compartido/componentes/ImportarDatos";
+import { MODELO_CLAUDE } from "../../configuracion/modelosIA";
 import {
   CalendarDays,
   ChevronLeft,
@@ -219,7 +220,7 @@ export default function ReservasPage() {
           'anthropic-dangerous-direct-browser-access': 'true',
         },
         body: JSON.stringify({
-          model: 'claude-sonnet-5-5',
+          model: MODELO_CLAUDE,
           max_tokens: 1024,
           messages: [{
             role: 'user',
