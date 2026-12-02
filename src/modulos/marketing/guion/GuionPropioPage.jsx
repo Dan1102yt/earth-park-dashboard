@@ -222,7 +222,7 @@ export default function GuionPropioPage() {
     setOcupado("ia");
     setError("");
     try {
-      const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: 4000, messages: [{ role: "user", content: promptOrdenarGuion(texto) }] });
+      const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: 8000, messages: [{ role: "user", content: promptOrdenarGuion(texto) }] });
       const g = extraerObjetoJSON((data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
       if (!g?.escenas?.length) throw new Error("No se pudo leer el guion. Revisa que tenga locución por escena.");
       nuevoDesde({ titulo: g.titulo || "Video", cta: g.cta || "Reserva tu cupo", musica_sugerida: g.musica_sugerida || "", escenas: g.escenas.map((e) => ({ ...e, fotos: [] })) });

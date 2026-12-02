@@ -28,7 +28,7 @@ export function extraerObjetoJSON(texto) {
 export async function llamarAgente(workerUrl, modo, tema, ctx = {}) {
   const body = {
     model: MODEL,
-    max_tokens: modo.usaWeb ? 8000 : 4096,
+    max_tokens: modo.usaWeb ? 12000 : 10000, // solo se cobra lo que de verdad escribe
     system: SISTEMA_AGENTE,
     messages: [{ role: "user", content: modo.construirPrompt(tema.trim(), ctx) }],
   };
@@ -58,7 +58,26 @@ export async function llamarAgente(workerUrl, modo, tema, ctx = {}) {
  * las tareas largas (búsquedas web) con el error 524 de los 100 segundos.
  * Devuelve { content: [...] } igual que una respuesta normal.
  */
-export async function llamarClaudeStream(workerUrl, cuerpo) {
+export async function llamarClaudeStream(workerUrl, cuerpo, reintento = true) {
+  const r = await leerStream(workerUrl, cuerpo);
+  const hayTexto = r.content.some((b) => b.type === "text" && b.text?.trim());
+  // Si el modelo se quedó sin espacio antes de escribir (por ejemplo pensando), se repite una vez con más margen.
+  if (!hayTexto && r.stop_reason === "max_tokens" && reintento) {
+    const max = Math.min(32000, Math.max(8000, (cuerpo.max_tokens || 4096) * 3));
+    return llamarClaudeStream(workerUrl, { ...cuerpo, max_tokens: max }, false);
+  }
+  if (!hayTexto) {
+    const motivo = {
+      max_tokens: "se quedó sin espacio para responder",
+      refusal: "no quiso responder ese pedido",
+      pause_turn: "dejó la búsqueda a medias",
+    }[r.stop_reason] || (r.stop_reason ? `terminó con "${r.stop_reason}"` : "no envió texto");
+    throw new Error(`La IA respondió vacío (${motivo}). Intenta de nuevo; si se repite, acorta el pedido.`);
+  }
+  return r;
+}
+
+async function leerStream(workerUrl, cuerpo) {
   let res;
   try {
     res = await fetch(workerUrl || WORKER_POR_DEFECTO, {
@@ -71,6 +90,7 @@ export async function llamarClaudeStream(workerUrl, cuerpo) {
   }
   if (!res.ok || !res.body) throw new Error(`Worker error ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
   const bloques = [];
+  let stopReason = null;
   const lector = res.body.getReader();
   const dec = new TextDecoder();
   let resto = "";
@@ -80,6 +100,7 @@ export async function llamarClaudeStream(workerUrl, cuerpo) {
     try { ev = JSON.parse(linea.slice(5).trim()); } catch { return; }
     if (ev.type === "content_block_start") bloques[ev.index] = { ...ev.content_block, ...(ev.content_block.type === "text" ? { text: ev.content_block.text || "" } : {}) };
     else if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && bloques[ev.index]) bloques[ev.index].text += ev.delta.text;
+    else if (ev.type === "message_delta" && ev.delta?.stop_reason) stopReason = ev.delta.stop_reason;
     else if (ev.type === "error") throw new Error(ev.error?.message || "Error de Claude");
   };
   for (;;) {
@@ -91,5 +112,5 @@ export async function llamarClaudeStream(workerUrl, cuerpo) {
     lineas.forEach(procesar);
   }
   if (resto) procesar(resto);
-  return { content: bloques.filter(Boolean) };
+  return { content: bloques.filter(Boolean), stop_reason: stopReason };
 }

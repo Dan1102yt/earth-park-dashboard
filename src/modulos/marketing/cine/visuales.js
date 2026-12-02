@@ -293,7 +293,7 @@ ${lista}
 Responde SOLO un JSON: {"coincide":true|false,"problema":"en español, corto (vacío si coincide)","correccion":"en inglés: qué cambiar en la imagen para que coincida (vacío si coincide)","puntos":{"0":{"x":0.5,"y":0.4}}}`;
   const data = await llamarClaudeStream(WORKER_URL, {
     model: MODELO_CLAUDE,
-    max_tokens: 700,
+    max_tokens: 2000,
     messages: [{ role: "user", content: [
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await blobABase64(blob) } },
       { type: "text", text: instrucciones },

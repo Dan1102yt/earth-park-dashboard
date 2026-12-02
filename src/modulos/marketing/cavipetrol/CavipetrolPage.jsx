@@ -29,7 +29,7 @@ function proximoLunes() {
 }
 
 async function preguntarClaude(prompt) {
-  const d = await llamarClaudeStream(WORKER_URL, { model: MODELO_CLAUDE, max_tokens: 1500, messages: [{ role: "user", content: prompt }] });
+  const d = await llamarClaudeStream(WORKER_URL, { model: MODELO_CLAUDE, max_tokens: 4000, messages: [{ role: "user", content: prompt }] });
   const obj = extraerObjetoJSON((d.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
   if (!obj) throw new Error("La IA respondió algo que no se pudo leer. Intenta de nuevo.");
   return obj;
