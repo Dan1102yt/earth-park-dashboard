@@ -46,6 +46,25 @@ export const PLANES = {
       { item: "Entrada Earth Park", cantidad: 1, costo_unit: 24000 },
     ],
     notas: "Incluye recorrido por el parque"
+  },
+  "vive_earth_park": {
+    nombre: "Vive Earth Park",
+    precio_por_persona: 60000,
+    precio_nino: 0, // menores de 5 años gratis
+    descripcion: "Acceso exclusivo al parque con experiencia sensorial única que te conecta con la naturaleza",
+    noches: 1,
+    dias: 2,
+    incluye: [
+      { item: "1 refrigerio", cantidad: 1, costo_unit: 0 },
+      { item: "Entrada al parque Earth Park", cantidad: 1, costo_unit: 0 },
+      { item: "Experiencia sensorial con guía", cantidad: 1, costo_unit: 0 },
+      { item: "Seguro turístico", cantidad: 1, costo_unit: 0 },
+      { item: "Souvenir", cantidad: 1, costo_unit: 0 },
+    ],
+    // Costo operativo por persona (estimado ~25% del precio; ajustar con el real)
+    costo_operativo: 15000,
+    paga_guia: true,
+    notas: "Menores de 5 años no pagan. No incluye transporte"
   }
 };
 
@@ -53,6 +72,10 @@ export const PLANES = {
 export function calcularCostoOperativoPlan(plan, totalPersonas) {
   const planConfig = PLANES[plan];
   if (!planConfig) return 0;
+  // Si el plan trae un costo operativo por persona fijo, se usa ese
+  if (typeof planConfig.costo_operativo === "number") {
+    return planConfig.costo_operativo * totalPersonas;
+  }
   return planConfig.incluye.reduce((total, item) => {
     return total + (item.costo_unit * item.cantidad * totalPersonas);
   }, 0);
