@@ -26,6 +26,43 @@ import {
   Wallet,
 } from "lucide-react";
 
+// Planes oficiales del formulario. "clave" es el código que ya usan los
+// cálculos y las reservas guardadas (planesConfig, fecha fin, guía).
+const PLANES_FORM = [
+  {
+    id: "pasadia",
+    clave: "visita",
+    nombre: "Pasadía Earth Park",
+    descripcion: "Experiencia de un día sin alojamiento",
+    noches: 0,
+    dias: 1,
+  },
+  {
+    id: "vive_earth_park",
+    clave: "vive_earth_park",
+    nombre: "Vive Earth Park",
+    descripcion: "Experiencia de glamping flexible",
+    noches: 1,
+    dias: 2,
+  },
+  {
+    id: "2d1n",
+    clave: "2D1N",
+    nombre: "2 días / 1 noche",
+    descripcion: "Paquete clásico de fin de semana",
+    noches: 1,
+    dias: 2,
+  },
+  {
+    id: "3d2n",
+    clave: "3D2N",
+    nombre: "3 días / 2 noches",
+    descripcion: "Experiencia completa Earth Park",
+    noches: 2,
+    dias: 3,
+  },
+];
+
 const initialForm = {
   cliente: "",
   fecha_inicio: "",
@@ -68,10 +105,13 @@ export default function NuevaReserva() {
     [form.cliente, form.fecha_inicio]
   );
 
-  const fechaFin = useMemo(
-    () => calcularFechaFin(form.fecha_inicio, form.plan),
-    [form.fecha_inicio, form.plan]
-  );
+  const fechaFin = useMemo(() => {
+    const planForm = PLANES_FORM.find((p) => p.clave === form.plan);
+    if (!planForm || !form.fecha_inicio) return calcularFechaFin(form.fecha_inicio, form.plan);
+    const fecha = new Date(form.fecha_inicio + "T12:00:00");
+    fecha.setDate(fecha.getDate() + planForm.noches);
+    return fecha.toISOString().split("T")[0];
+  }, [form.fecha_inicio, form.plan]);
 
   // n_desayuno = total_personas (auto-calculated)
   const nDesayuno = form.total_personas;
@@ -109,8 +149,6 @@ export default function NuevaReserva() {
     const hospedaje = calcularHospedaje(form.personas_alojamiento);
     return { ingresos, pagos, totalCompras, hospedaje };
   }, [form]);
-
-  const today = new Date().toISOString().split("T")[0];
 
   // Plan config for expandable detail
   const planConfig = PLANES[form.plan];
@@ -222,7 +260,6 @@ export default function NuevaReserva() {
                   <input
                     type="date"
                     value={form.fecha_inicio}
-                    min={today}
                     onChange={(e) => set("fecha_inicio", e.target.value)}
                     required
                   />
@@ -230,9 +267,9 @@ export default function NuevaReserva() {
                 <div>
                   <label className="block text-xs text-gray-400 mb-1.5">Plan *</label>
                   <select value={form.plan} onChange={(e) => set("plan", e.target.value)}>
-                    <option value="2D1N">2 Días / 1 Noche</option>
-                    <option value="3D2N">3 Días / 2 Noches</option>
-                    <option value="visita">Visita Earth Park</option>
+                    {PLANES_FORM.map((p) => (
+                      <option key={p.id} value={p.clave}>{p.nombre}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
