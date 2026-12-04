@@ -76,6 +76,7 @@ const initialForm = {
   anticipo_cop: 0,
   notas: "",
   cuenta_pago: "",
+  precio_total_manual: null,
 };
 
 // Helper: onFocus select-all for numeric inputs
@@ -93,6 +94,8 @@ export default function NuevaReserva() {
   const [errores, setErrores] = useState([]);
   const [toast, setToast] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [editandoPrecio, setEditandoPrecio] = useState(false);
+  const [precioManual, setPrecioManual] = useState("");
   const { dispatch } = useReservas();
   const navigate = useNavigate();
 
@@ -185,6 +188,7 @@ export default function NuevaReserva() {
       saldo_cop: form.estado_pago === "pagado" ? 0 : ingresos.total - (form.anticipo_cop || pagos.anticipo),
       cuenta_pago: form.cuenta_pago,
       costo_operativo_estimado: costoOperativoEstimado,
+      precio_total_manual: form.precio_total_manual,
       notas: form.notas,
       created_at: new Date().toISOString(),
     };
@@ -536,9 +540,70 @@ export default function NuevaReserva() {
                   {/* Ingresos */}
                   <div className="glass-card p-5 space-y-3">
                     <p className="text-xs text-gray-500 uppercase tracking-wider">Ingresos estimados (cálculo interno)</p>
-                    <p className="text-2xl font-bold text-white">
-                      {formatCOP(preview.ingresos.total)}
-                    </p>
+                    {editandoPrecio ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          className="bg-gray-800 border border-amber-500 rounded px-3 py-1 text-white text-xl font-bold w-40"
+                          value={precioManual}
+                          onChange={(e) => setPrecioManual(e.target.value)}
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = parseInt(precioManual);
+                            if (!isNaN(val) && val > 0) {
+                              setForm((f) => ({ ...f, precio_total_manual: val }));
+                            }
+                            setEditandoPrecio(false);
+                          }}
+                          className="text-green-400 hover:text-green-300 text-sm font-medium"
+                        >
+                          ✓ Guardar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((f) => ({ ...f, precio_total_manual: null }));
+                            setEditandoPrecio(false);
+                          }}
+                          className="text-gray-500 hover:text-gray-300 text-sm"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 mt-1">
+                        <p className="text-2xl font-bold text-white">
+                          {formatCOP(preview.ingresos.total)}
+                        </p>
+                        <button
+                          type="button"
+                          title="Modificar precio total"
+                          onClick={() => {
+                            const confirmar = window.confirm(
+                              "⚠️ Vas a modificar manualmente el precio total de esta reserva.\n\n" +
+                              "Esto reemplaza el cálculo automático solo para esta reserva.\n\n" +
+                              "¿Continuar?"
+                            );
+                            if (confirmar) {
+                              setPrecioManual(String(preview.ingresos.total));
+                              setEditandoPrecio(true);
+                            }
+                          }}
+                          className="text-gray-500 hover:text-amber-400 transition"
+                        >
+                          ✏️
+                        </button>
+                        {form.precio_total_manual != null && (
+                          <span className="text-xs text-amber-400 bg-amber-900/30 border border-amber-700 rounded px-2 py-0.5">
+                            Precio manual
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="space-y-1.5 text-sm">
                       <div className="flex justify-between text-gray-400">
                         <span>Experiencias</span>

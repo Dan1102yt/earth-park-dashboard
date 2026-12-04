@@ -1,15 +1,57 @@
 import { CONFIG } from "../../configuracion/config";
+import { PLANES } from "../../configuracion/planesConfig";
 
 export function calcularIngresos(reserva, config = CONFIG) {
   const { precios } = config;
+  const planConfig = PLANES[reserva.plan];
+
+  // Si la reserva tiene un precio_total_manual, usarlo directo
+  if (reserva.precio_total_manual != null) {
+    return {
+      experiencias: 0,
+      alimentacion: 0,
+      alojamiento: 0,
+      guia: 0,
+      total: reserva.precio_total_manual,
+      es_manual: true,
+    };
+  }
+
+  // Pasadía (visita): precio fijo del plan, sin guía, sin alojamiento
+  if (reserva.plan === "visita") {
+    const ingresoPlan = (planConfig?.precio_por_persona || 233000)
+      * reserva.total_personas;
+    return {
+      experiencias: ingresoPlan,
+      alimentacion: 0,
+      alojamiento: 0,
+      guia: 0,
+      get total() { return this.experiencias; },
+    };
+  }
+
+  // Vive Earth Park: precio fijo del plan, 1 noche de guía
+  if (reserva.plan === "vive_earth_park") {
+    const ingresoPlan = (planConfig?.precio_por_persona || 60000)
+      * reserva.total_personas;
+    return {
+      experiencias: ingresoPlan,
+      alimentacion: 0,
+      alojamiento: 0,
+      guia: 0,
+      get total() { return this.experiencias; },
+    };
+  }
+
+  // 2D1N y 3D2N: lógica original con precios por ítem
   const nochesGuia = reserva.plan === "2D1N" ? 1 : 2;
   return {
     experiencias: reserva.total_personas * precios.experiencias,
     alimentacion: reserva.personas_alimentacion * precios.alimentacion,
     alojamiento:  reserva.personas_alojamiento * precios.alojamiento,
-    guia:         nochesGuia * (reserva.plan === "2D1N"
-                    ? precios.guia_2D1N
-                    : precios.guia_3D2N),
+    guia: nochesGuia * (reserva.plan === "2D1N"
+      ? precios.guia_2D1N
+      : precios.guia_3D2N),
     get total() {
       return this.experiencias + this.alimentacion +
              this.alojamiento + this.guia;
