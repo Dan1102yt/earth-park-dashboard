@@ -39,13 +39,27 @@ export const PLANES = {
     notas: "Transporte y guía NO incluidos en precio base"
   },
   "visita": {
-    nombre: "Visita Earth Park",
-    precio_por_persona: 45000,
-    descripcion: "Entrada y experiencia en el parque",
+    nombre: "Pasadía Earth Park",
+    precio_por_persona: 233000,
+    precio_nino: 0, // menores de 5 años gratis
+    descripcion: "Conoce el Hollywood Boyacense — navega el embalse La Esmeralda, miradores emblemáticos y gastronomía típica local. Todo en un día.",
+    noches: 0,
+    dias: 1,
     incluye: [
-      { item: "Entrada Earth Park", cantidad: 1, costo_unit: 24000 },
+      { item: "1 desayuno", cantidad: 1, costo_unit: 0 },
+      { item: "1 almuerzo", cantidad: 1, costo_unit: 0 },
+      { item: "1 refrigerio", cantidad: 1, costo_unit: 0 },
+      { item: "Degustación de postres", cantidad: 1, costo_unit: 0 },
+      { item: "Paseo en lancha entre montañas y cascadas", cantidad: 1, costo_unit: 0 },
+      { item: "Mirador del Cielo", cantidad: 1, costo_unit: 0 },
+      { item: "Mirador La Mano del Minero", cantidad: 1, costo_unit: 0 },
+      { item: "Experiencia de minería a cielo abierto", cantidad: 1, costo_unit: 0 },
+      { item: "Experiencia Earth Park", cantidad: 1, costo_unit: 0 },
+      { item: "Seguro médico", cantidad: 1, costo_unit: 0 },
     ],
-    notas: "Incluye recorrido por el parque"
+    // Costo operativo por persona (estimado; ajustar con el real)
+    costo_operativo: 60000,
+    notas: "No incluye transporte ni guía"
   },
   "vive_earth_park": {
     nombre: "Vive Earth Park",
