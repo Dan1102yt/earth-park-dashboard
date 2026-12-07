@@ -131,12 +131,13 @@ function lineas(ctx, texto, maxW) {
   return out;
 }
 
-function textoSombra(ctx, txt, x, y) {
+function textoSombra(ctx, txt, x, y, maxW) {
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.65)";
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 4;
-  ctx.fillText(txt, x, y);
+  if (maxW) ctx.fillText(txt, x, y, maxW);
+  else ctx.fillText(txt, x, y);
   ctx.restore();
 }
 
@@ -289,8 +290,18 @@ function cierre(ctx, escena, t, rec) {
     ctx.font = `${tam * 0.9}px Outfit, Arial, sans-serif`;
     ctx.fillStyle = "#e7f5d0";
     const datos = (rec.contacto || []).filter(Boolean);
-    if (vertical) datos.forEach((d) => { textoSombra(ctx, d, cx, y); y += tam * 1.2; });
-    else textoSombra(ctx, datos.join("   ·   "), cx, y);
+    const maxContactoW = W * 0.88;
+    if (vertical) {
+      datos.forEach((d) => { textoSombra(ctx, d, cx, y, maxContactoW); y += tam * 1.2; });
+    } else {
+      // En horizontal: si caben en una línea los unimos, si no, uno por línea
+      const lineaJunta = datos.join("   ·   ");
+      if (ctx.measureText(lineaJunta).width <= maxContactoW) {
+        textoSombra(ctx, lineaJunta, cx, y, maxContactoW);
+      } else {
+        datos.forEach((d) => { textoSombra(ctx, d, cx, y, maxContactoW); y += tam * 1.2; });
+      }
+    }
     ctx.restore();
   }
 }
