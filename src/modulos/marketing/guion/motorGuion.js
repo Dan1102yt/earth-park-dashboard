@@ -115,14 +115,19 @@ function gradacion(ctx, W, H, cierre) {
 }
 
 function lineas(ctx, texto, maxW) {
-  const palabras = String(texto || "").split(/\s+/).filter(Boolean);
+  // Respeta saltos de línea explícitos (\n) como párrafos separados
+  const parrafos = String(texto || "").split(/\n/);
   const out = [];
-  let l = "";
-  for (const p of palabras) {
-    const prueba = l ? `${l} ${p}` : p;
-    if (ctx.measureText(prueba).width > maxW && l) { out.push(l); l = p; } else l = prueba;
+  for (const parrafo of parrafos) {
+    const palabras = parrafo.trim().split(/\s+/).filter(Boolean);
+    if (!palabras.length) { out.push(""); continue; } // línea en blanco entre párrafos
+    let l = "";
+    for (const p of palabras) {
+      const prueba = l ? `${l} ${p}` : p;
+      if (ctx.measureText(prueba).width > maxW && l) { out.push(l); l = p; } else l = prueba;
+    }
+    if (l) out.push(l);
   }
-  if (l) out.push(l);
   return out;
 }
 
