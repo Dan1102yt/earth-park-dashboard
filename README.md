@@ -124,6 +124,7 @@ Celular / PC  ──►  App (GitHub Pages)
 
 Guías detalladas en `docs/`.
 
+
 ---
 
 ## Archivos privados
