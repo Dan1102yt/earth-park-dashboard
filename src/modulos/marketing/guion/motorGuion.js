@@ -131,13 +131,12 @@ function lineas(ctx, texto, maxW) {
   return out;
 }
 
-function textoSombra(ctx, txt, x, y, maxW) {
+function textoSombra(ctx, txt, x, y) {
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.65)";
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 4;
-  if (maxW) ctx.fillText(txt, x, y, maxW);
-  else ctx.fillText(txt, x, y);
+  ctx.fillText(txt, x, y);
   ctx.restore();
 }
 
@@ -287,19 +286,33 @@ function cierre(ctx, escena, t, rec) {
     ctx.font = `600 ${tam}px Outfit, Arial, sans-serif`;
     let y = vertical ? H * 0.6 : H * 0.74;
     if (escena.texto) { lineas(ctx, escena.texto, W * 0.84).forEach((l) => { textoSombra(ctx, l, cx, y); y += tam * 1.25; }); y += tam * 0.4; }
-    ctx.font = `${tam * 0.9}px Outfit, Arial, sans-serif`;
     ctx.fillStyle = "#e7f5d0";
     const datos = (rec.contacto || []).filter(Boolean);
     const maxContactoW = W * 0.88;
+
+    // Función auxiliar: ajusta el tamaño de fuente para que el texto quepa en maxW
+    const dibujarDato = (d, tamBase) => {
+      let tamD = tamBase;
+      ctx.font = `${tamD}px Outfit, Arial, sans-serif`;
+      while (ctx.measureText(d).width > maxContactoW && tamD > 18) {
+        tamD -= 2;
+        ctx.font = `${tamD}px Outfit, Arial, sans-serif`;
+      }
+      textoSombra(ctx, d, cx, y);
+      y += tamD * 1.2;
+    };
+
+    const tamContacto = tam * 0.9;
     if (vertical) {
-      datos.forEach((d) => { textoSombra(ctx, d, cx, y, maxContactoW); y += tam * 1.2; });
+      datos.forEach((d) => dibujarDato(d, tamContacto));
     } else {
-      // En horizontal: si caben en una línea los unimos, si no, uno por línea
+      // En horizontal: intentar en una línea; si no cabe, uno por línea
+      ctx.font = `${tamContacto}px Outfit, Arial, sans-serif`;
       const lineaJunta = datos.join("   ·   ");
       if (ctx.measureText(lineaJunta).width <= maxContactoW) {
-        textoSombra(ctx, lineaJunta, cx, y, maxContactoW);
+        textoSombra(ctx, lineaJunta, cx, y);
       } else {
-        datos.forEach((d) => { textoSombra(ctx, d, cx, y, maxContactoW); y += tam * 1.2; });
+        datos.forEach((d) => dibujarDato(d, tamContacto));
       }
     }
     ctx.restore();
