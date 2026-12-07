@@ -336,6 +336,11 @@ export function dibujarFrameGuion(ctx, linea, t, rec) {
   ctx.save();
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, W, H);
+  // Warm-up: forzar que el canvas cargue las fuentes antes de medir
+  ctx.font = `76px "Bree Serif", Georgia, serif`;
+  ctx.measureText("W");
+  ctx.font = `600 46px Outfit, Arial, sans-serif`;
+  ctx.measureText("W");
 
   // Foto con fundido entre planos
   const ip = indiceEn(planos, t);
