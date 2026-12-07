@@ -233,6 +233,47 @@ function mariposa(ctx, rec, lt) {
   ctx.restore();
 }
 
+export const BANNER_INICIAL = "Escribe NAVIDAD al WhatsApp";
+
+/** Texto del banner del cierre: el de la escena; si no tiene, el botón final del proyecto o el inicial. */
+export const textoBanner = (escena, rec) => escena.banner ?? (rec?.cta || BANNER_INICIAL);
+
+const soloDigitos = (s) => String(s || "").replace(/\D/g, "");
+
+/**
+ * Busca el tamaño de letra para que el banner quepa en maxW: primero en una línea bajando la letra
+ * hasta el 75 %; si no cabe, en dos líneas; y si aún no, sigue bajando la letra hasta que quepa.
+ */
+function ajustarBanner(ctx, txt, maxW, tamMax, fuente) {
+  const ancho = (l) => ctx.measureText(l).width;
+  const palabras = txt.split(/\s+/).filter(Boolean);
+  const dosLineas = () => {
+    let mejor = null;
+    for (let i = 1; i < palabras.length; i++) {
+      const ls = [palabras.slice(0, i).join(" "), palabras.slice(i).join(" ")];
+      const w = Math.max(...ls.map(ancho));
+      if (!mejor || w < mejor.w) mejor = { ls, w };
+    }
+    return mejor;
+  };
+  const tamMin = Math.round(tamMax * 0.75);
+  for (let tam = tamMax; tam >= tamMin; tam -= 2) {
+    ctx.font = fuente(tam);
+    if (ancho(txt) <= maxW) return { tam, lineas: [txt] };
+  }
+  for (let tam = tamMax; tam >= 10; tam -= 2) {
+    ctx.font = fuente(tam);
+    const d = palabras.length > 1 ? dosLineas() : null;
+    if (d && d.w <= maxW) return { tam, lineas: d.ls };
+    if (!d && ancho(txt) <= maxW) return { tam, lineas: [txt] };
+  }
+  // Palabra larguísima: se escala en proporción para que quepa sí o sí
+  ctx.font = fuente(10);
+  const ls = palabras.length > 1 ? dosLineas().ls : [txt];
+  const w = Math.max(...ls.map(ancho));
+  return { tam: Math.max(1, Math.floor((10 * maxW) / w)), lineas: ls };
+}
+
 function cierre(ctx, escena, t, rec) {
   const { W, H } = rec;
   const vertical = H > W;
@@ -263,24 +304,38 @@ function cierre(ctx, escena, t, rec) {
 
   mariposa(ctx, rec, lt);
 
-  // Llamada a la acción
-  const kc = salida(clamp((lt - 0.7) / 0.5));
-  if (kc > 0) {
+  // Banner de llamada a la acción: nunca se sale del ancho del video
+  const txtBanner = String(textoBanner(escena, rec) || "").trim();
+  const yBanner = vertical ? H * 0.5 : H * 0.6;
+  let finBanner = 0; // borde inferior del banner, para que el texto de abajo no se monte
+  if (txtBanner) {
+    const tamMax = vertical ? 84 : 72;
+    const relleno = 45; // espacio a cada lado dentro del banner
+    const margen = W * 0.06; // margen lateral del video
+    const fuente = (tam) => `${tam}px "Bree Serif", Georgia, serif`;
     ctx.save();
-    ctx.globalAlpha = kc;
-    const tam = vertical ? 84 : 72;
-    ctx.font = `${tam}px "Bree Serif", Georgia, serif`;
-    ctx.textAlign = "center";
-    const txt = rec.cta || "Reserva tu cupo";
-    const w = ctx.measureText(txt).width + 90;
-    const y = vertical ? H * 0.5 : H * 0.6;
-    ctx.fillStyle = VERDE;
-    ctx.beginPath();
-    ctx.roundRect(cx - w / 2, y - tam * 0.95 + (1 - kc) * 30, w, tam * 1.45, tam * 0.72);
-    ctx.fill();
-    ctx.fillStyle = "#14310f";
-    ctx.fillText(txt, cx, y + tam * 0.18 + (1 - kc) * 30);
+    const { tam, lineas: ls } = ajustarBanner(ctx, txtBanner, W - 2 * margen - 2 * relleno, tamMax, fuente);
     ctx.restore();
+    const interlinea = tam * 1.15;
+    const alto = tam * 1.45 + (ls.length - 1) * interlinea;
+    const arriba = yBanner - tam * 0.95;
+    finBanner = arriba + alto;
+    const kc = salida(clamp((lt - 0.7) / 0.5));
+    if (kc > 0) {
+      ctx.save();
+      ctx.globalAlpha = kc;
+      ctx.font = fuente(tam);
+      ctx.textAlign = "center";
+      const w = Math.min(Math.max(...ls.map((l) => ctx.measureText(l).width)) + 2 * relleno, W - 2 * margen);
+      const dy = (1 - kc) * 30;
+      ctx.fillStyle = VERDE;
+      ctx.beginPath();
+      ctx.roundRect(cx - w / 2, arriba + dy, w, alto, Math.min(tam * 0.72, alto / 2));
+      ctx.fill();
+      ctx.fillStyle = "#14310f";
+      ls.forEach((l, i) => ctx.fillText(l, cx, yBanner + tam * 0.18 + i * interlinea + dy));
+      ctx.restore();
+    }
   }
 
   // Frase de la escena y contacto
@@ -292,10 +347,15 @@ function cierre(ctx, escena, t, rec) {
     ctx.fillStyle = "#ffffff";
     const tam = vertical ? 44 : 38;
     ctx.font = `600 ${tam}px Outfit, Arial, sans-serif`;
-    let y = vertical ? H * 0.6 : H * 0.74;
+    let y = Math.max(vertical ? H * 0.6 : H * 0.74, finBanner + tam * 1.3);
     if (escena.texto) { lineas(ctx, escena.texto, W * 0.84).forEach((l) => { textoSombra(ctx, l, cx, y); y += tam * 1.25; }); y += tam * 0.4; }
     ctx.fillStyle = "#e7f5d0";
-    const datos = (rec.contacto || []).filter(Boolean);
+    // Si el teléfono ya aparece en la frase o en el banner, no se repite en los datos de contacto
+    const yaDicho = soloDigitos(`${escena.texto || ""} ${txtBanner}`);
+    const datos = (rec.contacto || []).filter(Boolean).filter((d) => {
+      const n = soloDigitos(d);
+      return n.length < 7 || !yaDicho.includes(n);
+    });
     const maxContactoW = W * 0.88;
 
     // Función auxiliar: ajusta el tamaño de fuente para que el texto quepa en maxW

@@ -15,7 +15,7 @@ import { urlFoto, cargarEmpresa } from "../../comercial/datos";
 import { completarEmpresa } from "../../comercial/empresa";
 import { armarLinea, vozVigente, aReloj, aSegundos, normalizarMedio, tiempoEnClip, tiempoPorMedio, revisarTramo, VELOCIDAD_MIN } from "./linea";
 import { subirVideo, cargarVideo, prepararVideos, planosVisibles, urlVideo } from "./medios";
-import { dibujarFrameGuion, FORMATOS, POSICIONES } from "./motorGuion";
+import { dibujarFrameGuion, FORMATOS, POSICIONES, BANNER_INICIAL, textoBanner } from "./motorGuion";
 import { mezclar, leerMusica } from "./audio";
 import { promptOrdenarGuion } from "./guionPrompt";
 import { PROMO_HOLLYWOOD, PROYECTO_VACIO } from "./plantillas";
@@ -351,6 +351,10 @@ export default function GuionPropioPage() {
                       )}
                     </span>
                     <textarea rows={3} className={campo} value={e.texto || ""} onChange={(x) => cambiarEscena(i, { texto: x.target.value })} /></label>
+                  {e.cierre && (
+                    <label className="block sm:col-span-2"><span className="text-xs text-gray-400">Texto del banner</span>
+                      <input className={campo} value={textoBanner(e, rec)} placeholder={BANNER_INICIAL} onChange={(x) => cambiarEscena(i, { banner: x.target.value })} /></label>
+                  )}
                 </div>
                 <div className="flex gap-2 mt-3 flex-wrap">
                   {(e.fotos || []).map((crudo, k) => {
