@@ -167,7 +167,15 @@ function textoEnPantalla(ctx, escena, t, rec) {
   const barra = vertical ? 120 : 110;
   ctx.fillRect(vertical ? x - (barra / 2) * entra : x, y0 - tam * 0.95, barra * entra, 8);
   ctx.fillStyle = "#ffffff";
-  ls.forEach((l, i) => textoSombra(ctx, l, x, y0 + i * tam * 1.12));
+  // maxW como límite duro en fillText para que nunca se salga del canvas
+  ls.forEach((l, i) => {
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.65)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 4;
+    ctx.fillText(l, x, y0 + i * tam * 1.12, maxW);
+    ctx.restore();
+  });
   ctx.restore();
 }
 
