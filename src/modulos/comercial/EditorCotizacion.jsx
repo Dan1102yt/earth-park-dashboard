@@ -67,6 +67,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
   const [vista, setVista] = useState(null); // { imgs, logo, animales, logosEmpresa } para la vista previa
   const [paraPdf, setParaPdf] = useState(null);
   const hojasRef = useRef(null);
+  const [otra, setOtra] = useState(null); // { dia, actividad, precio, costo, unidad } al agregar una actividad que no está en la lista
 
   const plan = planes.find((p) => p.id === cot.plan_id);
   const guia = catalogo.find((c) => c.codigo === CODIGO_GUIA);
@@ -96,7 +97,23 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
 
   const quitarItem = (k) => cambiar({ items: cot.items.filter((_, i) => i !== k) });
   const precioItem = (k, v) => cambiar({ items: cot.items.map((it, i) => (i === k ? { ...it, precio: Math.max(0, Number(v) || 0) } : it)) });
+  const agregarOtra = () => {
+    const nombre = (otra.actividad || "").trim();
+    if (!nombre) return setError("Escribe el nombre de la actividad.");
+    const dia = otra.dia;
+    const costo = otra.costo === "" || otra.costo == null ? null : Math.max(0, Number(otra.costo) || 0);
+    const nuevo = { dia, codigo: "OTRA", actividad: nombre, unidad: otra.unidad, precio: Math.max(0, Number(otra.precio) || 0), costo };
+    const items = [...cot.items];
+    let pos = items.length;
+    for (let i = items.length - 1; i >= 0; i--) if ((items[i].dia || 1) <= dia) { pos = i + 1; break; }
+    if (!items.some((x) => (x.dia || 1) <= dia)) pos = 0;
+    items.splice(pos, 0, nuevo);
+    setError("");
+    cambiar({ items });
+    setOtra(null);
+  };
   const agregarItem = (dia, codigo) => {
+    if (codigo === "__otra") return setOtra({ dia, actividad: "", precio: "", costo: "", unidad: "persona" });
     const c = catalogo.find((x) => x.codigo === codigo);
     if (!c) return;
     const items = [...cot.items];
@@ -297,7 +314,28 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
                   <select className={`${campo} mt-2 !py-2 text-gray-300`} value="" onChange={(e) => agregarItem(d + 1, e.target.value)}>
                     <option value="">+ Agregar actividad al día {d + 1}…</option>
                     {actividades.map((c) => <option key={c.codigo} value={c.codigo}>{c.actividad} — {c.precio ? pesos(c.precio) : "incluido"}</option>)}
+                    <option value="__otra">✏️ Otra actividad (escribo nombre y precio)…</option>
                   </select>
+                  {otra?.dia === d + 1 && (
+                    <div className="mt-2 p-3 rounded-xl bg-black/25 border border-lime-400/30 space-y-2">
+                      <p className="text-xs text-lime-300 font-semibold">Otra actividad · día {d + 1}</p>
+                      <input className={campo} placeholder="Nombre (así sale en la propuesta)" value={otra.actividad} autoFocus onChange={(e) => setOtra({ ...otra, actividad: e.target.value })} />
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="block"><span className="text-xs text-gray-400">Precio</span>
+                          <input type="number" min={0} step={1000} className={`${campo} text-right`} value={otra.precio} onChange={(e) => setOtra({ ...otra, precio: e.target.value })} /></label>
+                        <label className="block"><span className="text-xs text-gray-400">Costo (opcional)</span>
+                          <input type="number" min={0} step={1000} className={`${campo} text-right`} placeholder="si lo sabes" value={otra.costo} onChange={(e) => setOtra({ ...otra, costo: e.target.value })} /></label>
+                      </div>
+                      <select className={campo} value={otra.unidad} onChange={(e) => setOtra({ ...otra, unidad: e.target.value })}>
+                        <option value="persona">El precio es por persona</option>
+                        <option value="grupo_dia">El precio es por todo el grupo</option>
+                      </select>
+                      <div className="flex gap-2 justify-end">
+                        <button onClick={() => setOtra(null)} className="btn-secondary text-sm">Cancelar</button>
+                        <button onClick={agregarOtra} className="btn-primary text-sm">Agregar</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
