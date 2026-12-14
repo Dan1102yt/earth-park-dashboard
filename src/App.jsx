@@ -22,6 +22,7 @@ import GuionPropioPage from "./modulos/marketing/guion/GuionPropioPage";
 import Devoluciones from "./modulos/financiero/Devoluciones";
 import CotizacionesPage from "./modulos/comercial/CotizacionesPage";
 import PreciosPage from "./modulos/comercial/PreciosPage";
+import TiendaPage from "./modulos/tienda/TiendaPage";
 
 function AppContent() {
   const { usuario, loading } = useAuth();
@@ -67,6 +68,7 @@ function AppContent() {
               <Route path="/devoluciones" element={<Devoluciones />} />
               <Route path="/cotizaciones" element={<CotizacionesPage />} />
               <Route path="/precios" element={<PreciosPage />} />
+              <Route path="/tienda" element={<TiendaPage />} />
               <Route path="*" element={<Navigate to="/reservas" replace />} />
             </Routes>
           </main>

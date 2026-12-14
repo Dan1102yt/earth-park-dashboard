@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, FileText } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
+import { useReservas } from "../../compartido/contexto/ReservasContext";
+import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
 import PageHeader from "../../compartido/componentes/PageHeader";
 import { cargarCatalogo, cargarDescuentos, cargarPlanes, listarCotizaciones, cargarEmpresa } from "./datos";
 import { ESTADOS, pesos, fechasTexto } from "./calculo";
@@ -9,6 +11,7 @@ import EditorCotizacion, { cotizacionNueva } from "./EditorCotizacion";
 
 export default function CotizacionesPage() {
   const { usuario } = useAuth();
+  const { state, dispatch } = useReservas();
   const [datos, setDatos] = useState(null); // { catalogo, planes, descuentos }
   const [lista, setLista] = useState([]);
   const [error, setError] = useState("");
@@ -28,6 +31,10 @@ export default function CotizacionesPage() {
   useEffect(() => { cargar(); }, [cargar]);
 
   const actualizarEnLista = (c) => setLista((l) => (l.some((x) => x.id === c.id) ? l.map((x) => (x.id === c.id ? c : x)) : [c, ...l]));
+
+  // Cotizaciones ya reservadas que todavía no están en Reservas (las hechas antes de que existiera el enlace)
+  const faltanEnReservas = lista.filter((c) => c.estado === "reservada" && c.llegada && !state.reservas.some((r) => esReservaDeCotizacion(r, c)));
+  const pasarTodas = () => faltanEnReservas.forEach((c) => dispatch({ type: "ADD_RESERVA", payload: reservaDesdeCotizacion(c, datos?.planes.find((p) => p.id === c.plan_id)) }));
 
   if (abierta && datos) {
     return (
@@ -53,6 +60,15 @@ export default function CotizacionesPage() {
         }
       />
       {error && <p className="text-sm text-amber-300 glass-card p-3 mb-4">{error}</p>}
+      {datos && faltanEnReservas.length > 0 && (
+        <div className="glass-card p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-2 justify-between border border-amber-400/30">
+          <p className="text-sm text-amber-200">
+            {faltanEnReservas.length === 1 ? "1 cotización reservada no está" : `${faltanEnReservas.length} cotizaciones reservadas no están`} en Reservas
+            {" "}(N° {faltanEnReservas.map((c) => c.numero).join(", ")}).
+          </p>
+          <button onClick={pasarTodas} className="btn-primary text-sm">Pasar a Reservas</button>
+        </div>
+      )}
 
       <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
         {[["activas", "Activas"], ...Object.entries(ESTADOS).map(([k, v]) => [k, v.nombre]), ["todas", "Todas"]].map(([k, v]) => (

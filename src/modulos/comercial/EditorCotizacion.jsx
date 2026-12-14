@@ -3,6 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Trash2, Plus, Eye, Download, Save, Check, Send, CalendarCheck, X, Copy, ImageIcon } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
+import { useReservas } from "../../compartido/contexto/ReservasContext";
+import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
 import {
   calcularCotizacion, itemsDesdePlan, itemDeCatalogo, pesos, tituloDia, ESTADOS, CODIGO_GUIA, UNIDADES, fechasTexto, quienesVienen,
 } from "./calculo";
@@ -56,6 +58,7 @@ function Numero({ label, value, onChange, min = 0 }) {
 
 export default function EditorCotizacion({ inicial, catalogo, planes, descuentos, empresa, onVolver, onGuardada }) {
   const { usuario } = useAuth();
+  const { state, dispatch } = useReservas();
   const [cot, setCot] = useState(inicial);
   const [aviso, setAviso] = useState("");
   const [error, setError] = useState("");
@@ -134,6 +137,21 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     } finally {
       setOcupado("");
     }
+  };
+
+  // Una cotización reservada debe quedar también en Reservas (calendario, cocina, hospedaje y financiero)
+  const yaEnReservas = cot.id && state.reservas.some((r) => esReservaDeCotizacion(r, cot));
+  const pasarAReservas = (g) => {
+    try {
+      if (state.reservas.some((r) => esReservaDeCotizacion(r, g))) return;
+      dispatch({ type: "ADD_RESERVA", payload: reservaDesdeCotizacion(g, planes.find((p) => p.id === g.plan_id)) });
+      setAviso("Quedó en Reservas");
+      setTimeout(() => setAviso(""), 2500);
+    } catch (e) { setError(e.message); }
+  };
+  const reservo = async () => {
+    const g = await guardar({ estado: "reservada" });
+    if (g) pasarAReservas(g);
   };
 
   const verPrevia = async () => {
@@ -333,7 +351,8 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
           <Boton onClick={descargar} icono={Download} ocupado={ocupado === "pdf"} principal>PDF</Boton>
           {cot.estado === "borrador" && <Boton onClick={() => guardar({ estado: "aprobada" })} icono={Check}>Aprobar</Boton>}
           {cot.estado === "aprobada" && <Boton onClick={() => guardar({ estado: "enviada" })} icono={Send}>Ya la envié</Boton>}
-          {cot.estado === "enviada" && <Boton onClick={() => guardar({ estado: "reservada" })} icono={CalendarCheck}>Reservó</Boton>}
+          {["aprobada", "enviada"].includes(cot.estado) && <Boton onClick={reservo} icono={CalendarCheck}>Reservó</Boton>}
+          {cot.estado === "reservada" && !yaEnReservas && <Boton onClick={() => pasarAReservas(cot)} icono={CalendarCheck}>Pasar a Reservas</Boton>}
           <Boton onClick={copiar} icono={Copy}>Texto WhatsApp</Boton>
           {cot.id && !["descartada", "reservada"].includes(cot.estado) && <Boton onClick={() => guardar({ estado: "descartada" })} icono={X}>Descartar</Boton>}
         </div>

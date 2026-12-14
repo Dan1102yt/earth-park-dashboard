@@ -8,6 +8,7 @@ import { cargarCatalogo, cargarPlanes, cargarDescuentos, guardarCatalogo, guarda
 import { completarEmpresa, CANALES, iconoGenerico } from "./empresa";
 import { pesos, UNIDADES, CODIGO_GUIA } from "./calculo";
 import ElegirFoto from "./ElegirFoto";
+import { cargarProductos, guardarProducto, borrarProducto } from "../tienda/datos";
 
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
 
@@ -36,7 +37,7 @@ export default function PreciosPage() {
     <div className="max-w-5xl mx-auto">
       <PageHeader title="Precios" subtitle="Un solo lugar para los precios. Cambiarlos aquí no altera cotizaciones ya hechas." />
       <div className="flex gap-2 mb-4 overflow-x-auto">
-        {[["actividades", "Actividades"], ["planes", "Planes"], ["descuentos", "Descuentos"], ["empresa", "Empresa"]].map(([k, v]) => (
+        {[["actividades", "Actividades"], ["planes", "Planes"], ["tienda", "Tienda"], ["descuentos", "Descuentos"], ["empresa", "Empresa"]].map(([k, v]) => (
           <button key={k} onClick={() => setPestana(k)}
             className={`text-sm px-4 py-2 rounded-full border ${pestana === k ? "border-lime-400 text-lime-300 bg-lime-400/10" : "border-white/10 text-gray-400"}`}>{v}</button>
         ))}
@@ -66,6 +67,7 @@ export default function PreciosPage() {
             avisar(`${g.nombre} (${g.subtitulo}): guardado`);
           })} />
       ))}
+      {pestana === "tienda" && <ProductosTienda usuario={usuario} onAviso={avisar} onError={setError} />}
       {pestana === "empresa" && <Empresa onAviso={avisar} onError={setError} />}
       {pestana === "descuentos" && (
         <div className="glass-card p-4 space-y-2">
@@ -295,6 +297,70 @@ function Empresa({ onAviso, onError }) {
         <p className="text-xs text-gray-500 mt-3">Toca cada cuadro para subir el logo oficial (PNG con fondo transparente). Mientras no lo subas, sale un ícono genérico.</p>
       </section>
       {cambio && <button onClick={guardar} className="btn-primary flex items-center gap-2"><Save className="w-4 h-4" /> Guardar datos de la empresa</button>}
+    </div>
+  );
+}
+
+// Productos de la tienda de souvenirs: precio y costo de cada uno (la caja de /tienda los lee de aquí)
+function ProductosTienda({ usuario, onAviso, onError }) {
+  const [lista, setLista] = useState([]);
+  const [nuevo, setNuevo] = useState(null);
+  useEffect(() => { cargarProductos().then(setLista).catch((e) => onError(e.message)); }, [onError]);
+
+  const guardar = async (p) => {
+    onError("");
+    try {
+      const g = await guardarProducto(p, usuario?.nombre || usuario?.username);
+      setLista((l) => (l.some((x) => x.id === g.id) ? l.map((x) => (x.id === g.id ? g : x)) : [...l, g]));
+      setNuevo(null);
+      onAviso(`${g.nombre}: guardado`);
+    } catch (e) { onError(e.message); }
+  };
+  const borrar = async (p) => {
+    if (!p.id) { setNuevo(null); return; }
+    if (!window.confirm(`¿Borrar "${p.nombre}"? Las ventas ya hechas no cambian.`)) return;
+    try { await borrarProducto(p.id); setLista((l) => l.filter((x) => x.id !== p.id)); } catch (e) { onError(e.message); }
+  };
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-gray-400">Los productos sin precio no se pueden vender en la caja. Los sin costo no cuentan para la utilidad.</p>
+      <div className="hidden md:grid grid-cols-[1fr_110px_110px_90px_70px] gap-2 px-3 text-xs text-gray-400 uppercase">
+        <span>Producto</span><span className="text-right">Precio</span><span className="text-right">Costo</span><span className="text-right">Margen</span><span />
+      </div>
+      {lista.map((p) => <FilaProducto key={p.id} item={p} onGuardar={guardar} onBorrar={borrar} />)}
+      {nuevo ? <FilaProducto item={nuevo} nueva onGuardar={(x) => x.nombre?.trim() && guardar({ ...x, nombre: x.nombre.trim(), orden: lista.length + 1 })} onBorrar={() => setNuevo(null)} />
+        : <button onClick={() => setNuevo({ nombre: "", precio: null, costo: null, nota: "", activo: true })} className="btn-secondary flex items-center gap-2 text-sm"><Plus className="w-4 h-4" /> Nuevo producto</button>}
+    </div>
+  );
+}
+
+function FilaProducto({ item, nueva, onGuardar, onBorrar }) {
+  const [x, setX] = useState(item);
+  useEffect(() => setX(item), [item]);
+  const cambio = nueva || JSON.stringify(x) !== JSON.stringify(item);
+  const margen = x.costo == null || x.precio == null ? null : x.precio - x.costo;
+  const num = (v) => (v === "" ? null : Math.max(0, Number(v) || 0));
+  return (
+    <div className={`glass-card p-3 ${x.activo ? "" : "opacity-50"}`}>
+      <div className="grid grid-cols-2 md:grid-cols-[1fr_110px_110px_90px_70px] gap-2 items-center">
+        <input className={`${campo} col-span-2 md:col-span-1`} placeholder="Nombre del producto" value={x.nombre} onChange={(e) => setX({ ...x, nombre: e.target.value })} />
+        <label className="block"><span className="md:hidden text-xs text-gray-400">Precio</span>
+          <input type="number" min={0} step={1000} className={`${campo} text-right ${x.precio == null ? "!border-amber-500/60" : ""}`} placeholder="falta" value={x.precio ?? ""} onChange={(e) => setX({ ...x, precio: num(e.target.value) })} /></label>
+        <label className="block"><span className="md:hidden text-xs text-gray-400">Costo</span>
+          <input type="number" min={0} step={500} className={`${campo} text-right ${x.costo == null ? "!border-amber-500/60" : ""}`} placeholder="falta" value={x.costo ?? ""} onChange={(e) => setX({ ...x, costo: num(e.target.value) })} /></label>
+        <span className={`text-sm text-right ${margen == null ? "text-gray-500" : margen < 0 ? "text-red-400" : "text-lime-300"}`}>
+          {margen == null ? "—" : pesos(margen)}{margen != null && x.precio ? <span className="block text-[11px] text-gray-500">{Math.round((margen / x.precio) * 100)} %</span> : null}
+        </span>
+        <div className="flex justify-end gap-1">
+          {cambio && <button onClick={() => onGuardar(x)} className="p-2 rounded-lg bg-lime-400 text-emerald-950" aria-label="Guardar"><Save className="w-4 h-4" /></button>}
+          <button onClick={() => onBorrar(x)} className="p-2 text-gray-500 hover:text-red-400" aria-label="Borrar"><Trash2 className="w-4 h-4" /></button>
+        </div>
+      </div>
+      <div className="flex gap-3 items-center mt-2">
+        <input className={`${campo} !py-1.5 text-xs`} placeholder="Nota (ej. varía por tamaño)" value={x.nota || ""} onChange={(e) => setX({ ...x, nota: e.target.value })} />
+        {!nueva && <label className="flex items-center gap-1.5 text-xs text-gray-400 flex-shrink-0"><input type="checkbox" className="accent-lime-400" checked={!!x.activo} onChange={(e) => setX({ ...x, activo: e.target.checked })} /> Activo</label>}
+      </div>
     </div>
   );
 }

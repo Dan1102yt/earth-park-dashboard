@@ -23,6 +23,7 @@ import {
   Video,
   FileSignature,
   Tags,
+  Store,
 } from "lucide-react";
 
 function InstagramIcon({ className }) {
@@ -45,19 +46,30 @@ function TikTokIcon({ className }) {
 
 const LOGO_URL = `${import.meta.env.BASE_URL}logo-earth-park.png`;
 
-const tabs = [
-  { path: "/nueva",         label: "Nueva",         icon: PlusCircle   },
-  { path: "/reservas",      label: "Reservas",      icon: CalendarDays },
-  { path: "/cocina",        label: "Cocina",        icon: ChefHat      },
-  { path: "/hospedaje",     label: "Hospedaje",     icon: BedDouble    },
-  { path: "/financiero",    label: "Financiero",    icon: TrendingUp   },
-  { path: "/informe",       label: "Informe",       icon: FileText     },
-  { path: "/cotizaciones",  label: "Cotizaciones",  icon: FileSignature },
-  { path: "/precios",       label: "Precios",       icon: Tags         },
-  { path: "/devoluciones",  label: "Devoluciones",  icon: RotateCcw    },
-  { path: "/asistente",     label: "Asistente",     icon: Bot          },
-  { path: "/marketing",     label: "Marketing",     icon: Megaphone    },
+// Secciones agrupadas por área del negocio (escritorio: encabezados; celular: hoja "Más")
+const GRUPOS = [
+  { titulo: "Operación", items: [
+    { path: "/reservas",     label: "Reservas",     icon: CalendarDays },
+    { path: "/nueva",        label: "Nueva",        icon: PlusCircle   },
+    { path: "/cocina",       label: "Cocina",       icon: ChefHat      },
+    { path: "/hospedaje",    label: "Hospedaje",    icon: BedDouble    },
+  ] },
+  { titulo: "Ventas", items: [
+    { path: "/cotizaciones", label: "Cotizaciones", icon: FileSignature },
+    { path: "/tienda",       label: "Tienda",       icon: Store        },
+    { path: "/precios",      label: "Precios",      icon: Tags         },
+  ] },
+  { titulo: "Finanzas", items: [
+    { path: "/financiero",   label: "Financiero",   icon: TrendingUp   },
+    { path: "/informe",      label: "Informe",      icon: FileText     },
+    { path: "/devoluciones", label: "Devoluciones", icon: RotateCcw    },
+  ] },
+  { titulo: "Marketing e IA", items: [
+    { path: "/marketing",    label: "Marketing",    icon: Megaphone    },
+    { path: "/asistente",    label: "Asistente",    icon: Bot          },
+  ] },
 ];
+const tabs = GRUPOS.flatMap((g) => g.items);
 
 // En el celular: 4 accesos fijos + "Más" (el resto en una hoja que sube desde abajo)
 const PRINCIPALES = ["/reservas", "/nueva", "/marketing", "/financiero"];
@@ -83,7 +95,7 @@ export default function NavBar() {
   useEffect(() => { setMas(false); }, [location.pathname]);
   const principales = PRINCIPALES.map((p) => tabs.find((t) => t.path === p));
   const resto = tabs.filter((t) => !PRINCIPALES.includes(t.path));
-  const masActivo = resto.some((t) => isActive(t.path));
+  const masActivo = resto.some((t) => isActive(t.path)) || (location.pathname.startsWith("/marketing") && !PRINCIPALES.includes("/marketing"));
 
   return (
     <>
@@ -116,33 +128,54 @@ export default function NavBar() {
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-6 space-y-1 overflow-y-auto">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = isActive(tab.path);
-            return (
-              <Link
-                key={tab.path}
-                to={tab.path}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200
-                  ${active
-                    ? "bg-emerald-500/15 text-emerald-400 shadow-lg shadow-emerald-500/10"
-                    : "text-gray-400 hover:bg-gray-800/50 hover:text-gray-200"
-                  }`}
-              >
-                <Icon className={`w-5 h-5 ${active ? "text-emerald-400" : ""}`} />
-                <span>{tab.label}</span>
-                {tab.path === "/reservas" && reservasCount > 0 && (
-                  <span className={`ml-auto text-xs font-semibold px-2 py-0.5 rounded-full
-                    ${active
-                      ? "bg-emerald-500/30 text-emerald-300"
-                      : "bg-gray-700/80 text-gray-400"
-                    }`}>
-                    {reservasCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+          {GRUPOS.map((g) => (
+            <div key={g.titulo} className="mb-4">
+              <p className="px-4 mb-1 text-[10px] uppercase tracking-widest text-gray-600">{g.titulo}</p>
+              <div className="space-y-0.5">
+                {g.items.map((tab) => {
+                  const Icon = tab.icon;
+                  const active = isActive(tab.path);
+                  return (
+                    <div key={tab.path}>
+                      <Link
+                        to={tab.path}
+                        className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200
+                          ${active
+                            ? "bg-emerald-500/15 text-emerald-400 shadow-lg shadow-emerald-500/10"
+                            : "text-gray-400 hover:bg-gray-800/50 hover:text-gray-200"
+                          }`}
+                      >
+                        <Icon className={`w-5 h-5 ${active ? "text-emerald-400" : ""}`} />
+                        <span>{tab.label}</span>
+                        {tab.path === "/reservas" && reservasCount > 0 && (
+                          <span className={`ml-auto text-xs font-semibold px-2 py-0.5 rounded-full
+                            ${active ? "bg-emerald-500/30 text-emerald-300" : "bg-gray-700/80 text-gray-400"}`}>
+                            {reservasCount}
+                          </span>
+                        )}
+                      </Link>
+                      {/* Herramientas de marketing: se despliegan al entrar a Marketing */}
+                      {tab.path === "/marketing" && location.pathname.startsWith("/marketing") && (
+                        <div className="ml-6 mt-0.5 mb-1 pl-3 border-l border-emerald-900/60 space-y-0.5">
+                          {HERRAMIENTAS_MARKETING.map((h) => {
+                            const HIcon = h.icon;
+                            const hActivo = isActive(h.path);
+                            return (
+                              <Link key={h.path} to={h.path}
+                                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-colors
+                                  ${hActivo ? "text-lime-300 bg-lime-400/10" : "text-gray-500 hover:text-gray-200 hover:bg-gray-800/50"}`}>
+                                <HIcon className="w-4 h-4" /> {h.label}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* Footer */}
@@ -287,22 +320,28 @@ export default function NavBar() {
               <span className="w-10 h-1 rounded-full bg-white/20 mx-auto" />
               <button onClick={() => setMas(false)} className="absolute right-4 top-3 text-gray-400 p-1"><X className="w-5 h-5" /></button>
             </div>
+            {GRUPOS.map((g) => {
+              const items = g.items.filter((t) => !PRINCIPALES.includes(t.path));
+              if (!items.length) return null;
+              return (
+                <div key={g.titulo}>
+                  <p className="text-[11px] uppercase tracking-wide text-gray-500 mb-2">{g.titulo}</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {items.map((tab) => {
+                      const Icon = tab.icon;
+                      return (
+                        <Link key={tab.path} to={tab.path}
+                          className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl text-xs font-medium border ${isActive(tab.path) ? "text-emerald-300 border-emerald-500/50 bg-emerald-500/10" : "text-gray-200 border-white/10 bg-white/5"}`}>
+                          <Icon className="w-6 h-6" /> {tab.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Secciones</p>
-              <div className="grid grid-cols-3 gap-2">
-                {resto.map((tab) => {
-                  const Icon = tab.icon;
-                  return (
-                    <Link key={tab.path} to={tab.path}
-                      className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl text-xs font-medium border ${isActive(tab.path) ? "text-emerald-300 border-emerald-500/50 bg-emerald-500/10" : "text-gray-200 border-white/10 bg-white/5"}`}>
-                      <Icon className="w-6 h-6" /> {tab.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Marketing</p>
+              <p className="text-[11px] uppercase tracking-wide text-gray-500 mb-2">Herramientas de marketing</p>
               <div className="grid grid-cols-3 gap-2">
                 {HERRAMIENTAS_MARKETING.map((tab) => {
                   const Icon = tab.icon;

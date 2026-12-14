@@ -477,6 +477,19 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                     {estadoMap[selectedReserva.estado_pago].label}
                   </Badge>
                 </div>
+                {selectedReserva.estado_pago !== "pagado" && !selectedReserva.es_historico && (
+                  <button
+                    onClick={() => {
+                      const ing = calcularIngresos(selectedReserva, CONFIG);
+                      const r = { ...selectedReserva, estado_pago: "pagado", anticipo_cop: ing.total, saldo_cop: 0 };
+                      dispatch({ type: "UPDATE_RESERVA", payload: r });
+                      setSelectedReserva(r);
+                    }}
+                    className="w-full text-sm font-semibold py-2.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                  >
+                    Marcar como pagado
+                  </button>
+                )}
                 {selectedReserva.cuenta_pago && (
                   <div className="flex justify-between">
                     <span className="text-gray-500">Cuenta pago</span>
