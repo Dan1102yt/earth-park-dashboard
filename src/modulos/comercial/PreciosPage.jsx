@@ -8,6 +8,8 @@ import { cargarCatalogo, cargarPlanes, cargarDescuentos, guardarCatalogo, guarda
 import { completarEmpresa, CANALES, iconoGenerico } from "./empresa";
 import { pesos, UNIDADES, CODIGO_GUIA } from "./calculo";
 import ElegirFoto from "./ElegirFoto";
+import { usePrecios } from "../../compartido/contexto/PreciosContext";
+import { valorActual, valorPorDefecto } from "../../configuracion/parametros";
 import { cargarProductos, guardarProducto, borrarProducto } from "../tienda/datos";
 
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
@@ -37,7 +39,7 @@ export default function PreciosPage() {
     <div className="max-w-5xl mx-auto">
       <PageHeader title="Precios" subtitle="Un solo lugar para los precios. Cambiarlos aquí no altera cotizaciones ya hechas." />
       <div className="flex gap-2 mb-4 overflow-x-auto">
-        {[["actividades", "Actividades"], ["planes", "Planes"], ["tienda", "Tienda"], ["descuentos", "Descuentos"], ["empresa", "Empresa"]].map(([k, v]) => (
+        {[["actividades", "Actividades"], ["planes", "Planes"], ["reservas", "Reservas y costos"], ["tienda", "Tienda"], ["descuentos", "Descuentos"], ["empresa", "Empresa"]].map(([k, v]) => (
           <button key={k} onClick={() => setPestana(k)}
             className={`text-sm px-4 py-2 rounded-full border ${pestana === k ? "border-lime-400 text-lime-300 bg-lime-400/10" : "border-white/10 text-gray-400"}`}>{v}</button>
         ))}
@@ -67,6 +69,7 @@ export default function PreciosPage() {
             avisar(`${g.nombre} (${g.subtitulo}): guardado`);
           })} />
       ))}
+      {pestana === "reservas" && <ReservasYCostos usuario={usuario} onAviso={avisar} onError={setError} />}
       {pestana === "tienda" && <ProductosTienda usuario={usuario} onAviso={avisar} onError={setError} />}
       {pestana === "empresa" && <Empresa onAviso={avisar} onError={setError} />}
       {pestana === "descuentos" && (
@@ -361,6 +364,118 @@ function FilaProducto({ item, nueva, onGuardar, onBorrar }) {
         <input className={`${campo} !py-1.5 text-xs`} placeholder="Nota (ej. varía por tamaño)" value={x.nota || ""} onChange={(e) => setX({ ...x, nota: e.target.value })} />
         {!nueva && <label className="flex items-center gap-1.5 text-xs text-gray-400 flex-shrink-0"><input type="checkbox" className="accent-lime-400" checked={!!x.activo} onChange={(e) => setX({ ...x, activo: e.target.checked })} /> Activo</label>}
       </div>
+    </div>
+  );
+}
+
+// Precios y costos que usan Reservas, Financiero y Cocina. Se guardan en Supabase (tabla parametros):
+// cambiarlos aquí los cambia en todos los equipos. Lo que no se toque usa el valor por defecto del código.
+const NOMBRES_PLAN = { visita: "Pasadía Earth Park", vive_earth_park: "Vive Earth Park", "2D1N": "2 días / 1 noche", "3D2N": "3 días / 2 noches" };
+const NOMBRES_PRECIO = { experiencias: "Experiencias (por persona)", alimentacion: "Alimentación (por persona)", alojamiento: "Alojamiento (por persona, noche)", guia_2D1N: "Guía 2D/1N (por noche)", guia_3D2N: "Guía 3D/2N (por noche)", externo_noche: "Alojamiento externo (noche)" };
+const NOMBRES_CAT = { GASTRONOMIA: "Gastronomía", AGENCIA_TURISMO: "Agencia de turismo", ENTRADAS: "Entradas", ARTESANIA: "Artesanía", HOTELERIA: "Hotelería" };
+
+function Num({ label, value, onChange, placeholder, cambiado }) {
+  return (
+    <label className="block">
+      <span className="text-xs text-gray-400 block mb-1">{label}</span>
+      <input type="number" min={0} step={500} placeholder={placeholder} value={value ?? ""}
+        onChange={(e) => onChange(e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0))}
+        className={`${campo} text-right ${cambiado ? "!border-lime-400/70" : ""}`} />
+    </label>
+  );
+}
+
+function ReservasYCostos({ usuario, onAviso, onError }) {
+  const { filas, guardar, restablecer, version } = usePrecios();
+  const [planes, setPlanes] = useState(valorActual("planes"));
+  const [config, setConfig] = useState(valorActual("config"));
+  const [productos, setProductos] = useState(valorActual("costos_productos"));
+  useEffect(() => { setPlanes(valorActual("planes")); setConfig(valorActual("config")); setProductos(valorActual("costos_productos")); }, [version]);
+
+  const base = { planes: valorPorDefecto("planes"), config: valorPorDefecto("config"), productos: valorPorDefecto("costos_productos") };
+  const quien = usuario?.nombre || usuario?.username;
+  const modificada = (clave) => filas.some((f) => f.clave === clave);
+  const run = (fn, ok) => async () => { onError(""); try { await fn(); onAviso(ok); } catch (e) { onError(e.message); } };
+
+  const setPlan = (id, campo2, v) => setPlanes((p) => ({ ...p, [id]: { ...p[id], [campo2]: v } }));
+  const setCfg = (grupo, k, v) => setConfig((c) => ({ ...c, [grupo]: { ...c[grupo], [k]: v ?? 0 } }));
+  const setProd = (cat, id, campo2, v) => setProductos((p) => ({ ...p, [cat]: { ...p[cat], [id]: { ...p[cat][id], [campo2]: v ?? 0 } } }));
+
+  const guardarPlanes = () => {
+    const valor = {};
+    for (const [id, p] of Object.entries(planes)) valor[id] = { precio_por_persona: p.precio_por_persona, ...(p.costo_operativo != null ? { costo_operativo: p.costo_operativo } : {}) };
+    return guardar("planes", valor, quien);
+  };
+  const guardarConfig = () => guardar("config", { precios: config.precios, costos_cena: config.costos_cena, costos_desayuno: config.costos_desayuno }, quien);
+  const guardarProductos = () => {
+    const valor = {};
+    for (const [cat, items] of Object.entries(productos)) for (const [id, p] of Object.entries(items)) (valor[cat] ||= {})[id] = { venta: p.venta, costo: p.costo };
+    return guardar("costos_productos", valor, quien);
+  };
+
+  const Pie = ({ clave, onGuardar }) => (
+    <div className="flex gap-2 justify-end pt-2">
+      {modificada(clave) && <button onClick={run(() => restablecer(clave), "Se restauraron los valores por defecto")} className="btn-secondary text-sm">Restaurar por defecto</button>}
+      <button onClick={run(onGuardar, "Guardado en la nube")} className="btn-primary text-sm flex items-center gap-2"><Save className="w-4 h-4" /> Guardar</button>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-gray-400">Estos valores se guardan en Supabase: cambian en todos los equipos y en Reservas, Financiero y Cocina. Los marcados en verde difieren del valor por defecto.</p>
+
+      <section className="glass-card p-4">
+        <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-3">Planes: precio y costo por persona</h2>
+        <div className="space-y-3">
+          {Object.entries(planes).map(([id, p]) => (
+            <div key={id} className="grid grid-cols-2 gap-2">
+              <p className="col-span-2 text-sm text-white">{NOMBRES_PLAN[id] || p.nombre}</p>
+              <Num label="Precio por persona" value={p.precio_por_persona} onChange={(v) => setPlan(id, "precio_por_persona", v ?? 0)} cambiado={p.precio_por_persona !== base.planes[id]?.precio_por_persona} />
+              <Num label="Costo operativo por persona" value={p.costo_operativo} onChange={(v) => setPlan(id, "costo_operativo", v)}
+                placeholder="se calcula de lo que incluye" cambiado={p.costo_operativo !== base.planes[id]?.costo_operativo} />
+            </div>
+          ))}
+        </div>
+        <Pie clave="planes" onGuardar={guardarPlanes} />
+      </section>
+
+      <section className="glass-card p-4">
+        <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-3">Precios base (2D/1N y 3D/2N)</h2>
+        <div className="grid grid-cols-2 gap-2">
+          {Object.entries(config.precios).map(([k, v]) => <Num key={k} label={NOMBRES_PRECIO[k] || k} value={v} onChange={(x) => setCfg("precios", k, x)} cambiado={v !== base.config.precios[k]} />)}
+        </div>
+        <h3 className="text-xs text-gray-400 uppercase tracking-wide mt-4 mb-2">Costos de insumos de cocina</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {["costos_cena", "costos_desayuno"].flatMap((g) => Object.entries(config[g]).map(([k, v]) => (
+            <Num key={`${g}${k}`} label={`${g === "costos_cena" ? "Cena" : "Desayuno"} · ${k.replace(/_/g, " ")}`} value={v} onChange={(x) => setCfg(g, k, x)} cambiado={v !== base.config[g][k]} />
+          )))}
+        </div>
+        <Pie clave="config" onGuardar={guardarConfig} />
+      </section>
+
+      <section className="glass-card p-4">
+        <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-3">Rentabilidad: venta y costo por producto o servicio</h2>
+        {Object.entries(productos).map(([cat, items]) => (
+          <div key={cat} className="mb-4">
+            <h3 className="text-xs text-gray-400 uppercase tracking-wide mb-2">{NOMBRES_CAT[cat] || cat}</h3>
+            <div className="space-y-2">
+              {Object.entries(items).map(([id, p]) => {
+                const margen = p.venta > 0 ? Math.round(((p.venta - p.costo) / p.venta) * 100) : 0;
+                const b = base.productos[cat]?.[id];
+                return (
+                  <div key={id} className="grid grid-cols-[1fr_96px_96px_44px] gap-2 items-end">
+                    <span className="text-sm text-gray-200 pb-2.5">{p.nombre}</span>
+                    <Num label="Venta" value={p.venta} onChange={(v) => setProd(cat, id, "venta", v)} cambiado={b && p.venta !== b.venta} />
+                    <Num label="Costo" value={p.costo} onChange={(v) => setProd(cat, id, "costo", v)} cambiado={b && p.costo !== b.costo} />
+                    <span className={`text-xs text-right pb-3 ${margen < 0 ? "text-red-400" : "text-lime-300"}`}>{margen} %</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        <Pie clave="costos_productos" onGuardar={guardarProductos} />
+      </section>
     </div>
   );
 }

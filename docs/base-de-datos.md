@@ -11,7 +11,14 @@ Los archivos de `base-de-datos/` están numerados en el orden en que se crearon.
 | `05_contenido_plan.sql` | contenido_plan | Plan semanal de contenido y su estado |
 | `06_contenido_plan_instagram.sql` | contenido_plan (cambios) | Columnas para publicar en Instagram |
 | `07_contenido_plan_tiktok.sql` | contenido_plan (cambios) | Columnas para mandar borradores a TikTok |
+| `08_precios_y_cotizaciones.sql` | catalogo, planes_venta, descuentos_cliente, cotizaciones | Precios y cotizaciones |
+| `09_datos_empresa.sql` | datos_empresa | Datos de la empresa para las propuestas |
+| `10_bucket_imagenes_pdf.sql` | (bucket videos) | Permite imágenes y PDF en el bucket |
+| `11_tienda.sql` | tienda_productos, tienda_ventas | Caja de la tienda de souvenirs |
+| `12_reservas_y_parametros.sql` | reservas_dash, egresos_dash, parametros | Reservas y egresos en la nube, y los precios y costos editables (Precios → Reservas y costos) |
 
 **Almacenamiento:** el bucket `videos` (público) guarda los videos y fotos que se envían a Lu, y los logos, fotos y PDF de las cotizaciones (acepta MP4, MOV, JPG, PNG, WEBP y PDF desde `base-de-datos/10`). El plan gratis permite archivos de máximo 50 MB y 1 GB en total.
 
-Una tabla nueva va en un archivo nuevo con el siguiente número: `08_...sql`.
+Una tabla nueva va en un archivo nuevo con el siguiente número: `13_...sql`.
+
+**Reservas y precios en la nube:** las reservas y los egresos ya no viven en el navegador: se guardan en Supabase (`12`) y se ven igual desde cualquier equipo. El navegador solo guarda una copia por si no hay internet. Los archivos `config.js`, `planesConfig.js` y `costosConfig.js` quedan como valores por defecto; lo que se cambie en Precios → Reservas y costos se guarda en la tabla `parametros` y gana sobre ellos.

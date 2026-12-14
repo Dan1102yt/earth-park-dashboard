@@ -1,5 +1,7 @@
 import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./compartido/contexto/AuthContext";
+import { PreciosProvider } from "./compartido/contexto/PreciosContext";
+import EstadoNube from "./compartido/componentes/EstadoNube";
 import { ReservasProvider } from "./compartido/contexto/ReservasContext";
 import LoginPage from "./compartido/componentes/LoginPage";
 import NavBar from "./compartido/componentes/NavBar";
@@ -41,11 +43,13 @@ function AppContent() {
   if (!usuario) return <LoginPage />;
 
   return (
+    <PreciosProvider>
     <ReservasProvider>
       <HashRouter>
         <div className="min-h-screen relative">
           <NavBar />
           <InstalarApp />
+          <EstadoNube />
           <main className="main-content">
             <Routes>
               <Route path="/" element={<Navigate to="/reservas" replace />} />
@@ -75,6 +79,7 @@ function AppContent() {
         </div>
       </HashRouter>
     </ReservasProvider>
+    </PreciosProvider>
   );
 }
 
