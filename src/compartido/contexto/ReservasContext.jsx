@@ -122,7 +122,7 @@ export function ReservasProvider({ children }) {
         const r = action.payload;
         const previa = antes.reservas.find((x) => x.reserva_id === r.reserva_id);
         if (action.type === "UPDATE_RESERVA" && !previa) break;
-        if (previa && iguales(previa, r)) break;
+        if (previa && iguales(previa, r) && !c.delReservas.has(r.reserva_id)) break;
         c.reservas.set(r.reserva_id, r); c.delReservas.delete(r.reserva_id); programar();
         break;
       }
@@ -136,7 +136,7 @@ export function ReservasProvider({ children }) {
         const e = action.payload;
         const previo = antes.egresos.find((x) => x.egreso_id === e.egreso_id);
         if (action.type === "UPDATE_EGRESO" && !previo) break;
-        if (previo && iguales(previo, e)) break;
+        if (previo && iguales(previo, e) && !c.delEgresos.has(e.egreso_id)) break;
         c.egresos.set(e.egreso_id, e); c.delEgresos.delete(e.egreso_id); programar();
         break;
       }

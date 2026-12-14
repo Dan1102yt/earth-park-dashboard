@@ -4,6 +4,10 @@ import { useReservas } from "../../compartido/contexto/ReservasContext";
 import { CONFIG } from "../../configuracion/config";
 import { formatCOP } from "../../compartido/utilidades/formatCOP";
 import { calcularIngresos } from "../../compartido/utilidades/calcularInsumos";
+import { supabase } from "../../compartido/lib/supabaseClient";
+import { cargarCatalogo } from "../comercial/datos";
+import { CODIGO_GUIA } from "../comercial/calculo";
+import { egresosDesdeCotizacion, idEgresoAuto } from "../comercial/egresosDeCotizacion";
 import PageHeader from "../../compartido/componentes/PageHeader";
 import Badge from "../../compartido/componentes/Badge";
 import ConfirmDialog from "../../compartido/componentes/ConfirmDialog";
@@ -12,6 +16,7 @@ import ImportarDatos from "../../compartido/componentes/ImportarDatos";
 import { MODELO_CLAUDE } from "../../configuracion/modelosIA";
 import {
   CalendarDays,
+  Calculator,
   ChevronLeft,
   ChevronRight,
   X,
@@ -68,6 +73,8 @@ export default function ReservasPage() {
 
   // ── Egreso inline form state ──
   const [showEgresoForm, setShowEgresoForm] = useState(false);
+  const [calculando, setCalculando] = useState(false);
+  const [avisoCalculo, setAvisoCalculo] = useState("");
   const [nuevoEgreso, setNuevoEgreso] = useState({ ...emptyEgreso });
   const [editingEgresoId, setEditingEgresoId] = useState(null);
   const [editingEgresoData, setEditingEgresoData] = useState(null);
@@ -165,6 +172,43 @@ export default function ReservasPage() {
     setShowEgresoForm(false);
   };
 
+  // Egresos calculados con las actividades de la cotización (costo × personas). Se pueden editar después:
+  // lo editado a mano se respeta al recalcular.
+  const calcularEgresosAuto = async () => {
+    setCalculando(true);
+    setAvisoCalculo("");
+    try {
+      if (!supabase) throw new Error("Supabase no está configurado");
+      const { data: cot, error } = await supabase.from("cotizaciones").select("*").eq("id", selectedReserva.cotizacion_id).single();
+      if (error || !cot) throw new Error("No encontré la cotización de esta reserva.");
+      const guia = (await cargarCatalogo()).find((c) => c.codigo === CODIGO_GUIA);
+      const { egresos: calculados, sinCosto } = egresosDesdeCotizacion(cot, guia);
+      const nuevos = new Map(calculados.map((e) => [idEgresoAuto(cot, e.clave), e]));
+      const hoy = new Date().toISOString().split("T")[0];
+      const previos = reservaEgresos.filter((e) => e.auto && e.cotizacion_id === cot.id);
+      let agregados = 0, actualizados = 0, quitados = 0;
+      for (const previo of previos) {
+        if (previo.editado) { nuevos.delete(previo.egreso_id); continue; } // el usuario ya lo ajustó
+        const nuevo = nuevos.get(previo.egreso_id);
+        if (nuevo) { dispatch({ type: "UPDATE_EGRESO", payload: { ...previo, item: nuevo.item, categoria: nuevo.categoria, valor_cop: nuevo.valor_cop, notas: nuevo.notas } }); actualizados++; nuevos.delete(previo.egreso_id); }
+        else { dispatch({ type: "DELETE_EGRESO", egreso_id: previo.egreso_id }); quitados++; }
+      }
+      for (const [id, e] of nuevos) {
+        dispatch({ type: "ADD_EGRESO", payload: { egreso_id: id, reserva_id: selectedReserva.reserva_id, fecha: hoy, item: e.item, categoria: e.categoria, tipo: e.tipo, valor_cop: e.valor_cop, tiene_recibo: false, proveedor: "", notas: e.notas, auto: true, cotizacion_id: cot.id } });
+        agregados++;
+      }
+      setAvisoCalculo(
+        `${agregados} egresos nuevos, ${actualizados} actualizados${quitados ? `, ${quitados} quitados` : ""}.` +
+        (sinCosto.length ? ` Sin costo en el catálogo (agrégalos a mano): ${sinCosto.join(", ")}.` : "") +
+        " Revísalos y ajusta con lo realmente pagado."
+      );
+    } catch (e) {
+      setAvisoCalculo(e.message);
+    } finally {
+      setCalculando(false);
+    }
+  };
+
   const startEditEgreso = (egreso) => {
     setEditingEgresoId(egreso.egreso_id);
     setEditingEgresoData({ ...egreso });
@@ -182,6 +226,7 @@ export default function ReservasPage() {
       payload: {
         ...editingEgresoData,
         valor_cop: parseInt(editingEgresoData.valor_cop) || 0,
+        ...(editingEgresoData.auto ? { editado: true } : {}),
       },
     });
     setEditingEgresoId(null);
@@ -691,6 +736,20 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                 />
 
                 {/* Add egreso form */}
+                {selectedReserva.cotizacion_id && !selectedReserva.es_historico && (
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={calcularEgresosAuto}
+                      disabled={calculando}
+                      className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-lime-300 py-2.5 rounded-lg bg-lime-400/10 border border-lime-400/30 hover:bg-lime-400/15 disabled:opacity-50"
+                    >
+                      <Calculator className="w-3.5 h-3.5" />
+                      {calculando ? "Calculando…" : reservaEgresos.some((e) => e.auto) ? "Recalcular desde la cotización" : "Calcular egresos desde la cotización"}
+                    </button>
+                    {avisoCalculo && <p className="text-[11px] text-gray-400 leading-snug">{avisoCalculo}</p>}
+                  </div>
+                )}
                 {showEgresoForm ? (
                   <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-3 space-y-2 animate-fade-in">
                     <input
