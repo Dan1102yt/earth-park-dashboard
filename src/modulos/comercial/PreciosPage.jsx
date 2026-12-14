@@ -406,7 +406,7 @@ function ReservasYCostos({ usuario, onAviso, onError }) {
     for (const [id, p] of Object.entries(planes)) valor[id] = { precio_por_persona: p.precio_por_persona, ...(p.costo_operativo != null ? { costo_operativo: p.costo_operativo } : {}) };
     return guardar("planes", valor, quien);
   };
-  const guardarConfig = () => guardar("config", { precios: config.precios, costos_cena: config.costos_cena, costos_desayuno: config.costos_desayuno }, quien);
+  const guardarConfig = () => guardar("config", { precios: config.precios, costos_cena: config.costos_cena, costos_desayuno: config.costos_desayuno, benchmarks: config.benchmarks }, quien);
   const guardarProductos = () => {
     const valor = {};
     for (const [cat, items] of Object.entries(productos)) for (const [id, p] of Object.entries(items)) (valor[cat] ||= {})[id] = { venta: p.venta, costo: p.costo };
@@ -449,6 +449,15 @@ function ReservasYCostos({ usuario, onAviso, onError }) {
           {["costos_cena", "costos_desayuno"].flatMap((g) => Object.entries(config[g]).map(([k, v]) => (
             <Num key={`${g}${k}`} label={`${g === "costos_cena" ? "Cena" : "Desayuno"} · ${k.replace(/_/g, " ")}`} value={v} onChange={(x) => setCfg(g, k, x)} cambiado={v !== base.config[g][k]} />
           )))}
+        </div>
+        <h3 className="text-xs text-gray-400 uppercase tracking-wide mt-4 mb-1">Benchmark del Financiero (% de los ingresos)</h3>
+        <p className="text-[11px] text-gray-500 mb-2">Referencia de la industria como punto de partida. Cuando tengas varios meses de egresos completos, ajústalo a lo que Earth Park logra de verdad.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[["costo_total_meta", "Costo total: meta (%)"], ["costo_total_alerta", "Costo total: alerta (%)"], ["margen_minimo_pct", "Margen sano desde (%)"], ["margen_alerta_pct", "Margen crítico bajo (%)"]].map(([k, et]) => (
+            <Num key={k} label={et} value={Math.round((config.benchmarks[k] ?? 0) * 1000) / 10}
+              onChange={(x) => setCfg("benchmarks", k, Math.min(100, Math.max(0, x ?? 0)) / 100)}
+              cambiado={config.benchmarks[k] !== base.config.benchmarks[k]} />
+          ))}
         </div>
         <Pie clave="config" onGuardar={guardarConfig} />
       </section>

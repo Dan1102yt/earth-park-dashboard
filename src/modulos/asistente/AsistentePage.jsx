@@ -5,6 +5,7 @@ import { calcularIngresos } from "../../compartido/utilidades/calcularInsumos";
 import { supabase } from "../../compartido/lib/supabaseClient";
 import { Bot, Send, User, Loader2, Sparkles, RotateCcw } from "lucide-react";
 import { MODELO_CLAUDE } from "../../configuracion/modelosIA";
+import { CONFIG } from "../../configuracion/config";
 
 const MODEL    = MODELO_CLAUDE;
 const USUARIO  = "earth-park-owner";
@@ -98,7 +99,7 @@ Precios: Experiencias $212.000/p · Alimentación $90.000/p · Alojamiento $90.0
 - Ingresos totales acumulados: ${formatCOP(ingresoTotal)}
 - Egresos totales acumulados: ${formatCOP(egresoTotal)}
 - Utilidad neta acumulada: ${formatCOP(utilidad)}
-- Margen de utilidad: ${margenPct}% (benchmark mínimo objetivo: 85%)
+- Margen de utilidad: ${margenPct}% (referencia: margen sano desde ${Math.round(CONFIG.benchmarks.margen_minimo_pct * 100)}%; costo total en meta hasta ${Math.round(CONFIG.benchmarks.costo_total_meta * 100)}% de los ingresos)
 
 ## Egresos por categoría
 ${resumenCategorias || "Sin datos"}

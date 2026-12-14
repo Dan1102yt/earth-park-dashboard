@@ -110,14 +110,14 @@ describe('calcularMargen', () => {
 
 describe('alertaSalud', () => {
   it('should return ok for high margin', () => {
-    expect(alertaSalud(0.90).nivel).toBe('ok');
+    expect(alertaSalud(0.40).nivel).toBe('ok');
   });
 
   it('should return warn for medium margin', () => {
-    expect(alertaSalud(0.75).nivel).toBe('warn');
+    expect(alertaSalud(0.32).nivel).toBe('warn');
   });
 
   it('should return danger for low margin', () => {
-    expect(alertaSalud(0.50).nivel).toBe('danger');
+    expect(alertaSalud(0.20).nivel).toBe('danger');
   });
 });

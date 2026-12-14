@@ -303,9 +303,13 @@ function DetalleReservas({ reservas, egresos }) {
                       {formatCOP(egTotal)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Badge variant={saludBadgeVariant(salud.nivel)}>
-                        {(margen * 100).toFixed(1)}%
-                      </Badge>
+                      {egTotal === 0 ? (
+                        <Badge variant="pending">Sin costos</Badge>
+                      ) : (
+                        <Badge variant={saludBadgeVariant(salud.nivel)}>
+                          {(margen * 100).toFixed(1)}%
+                        </Badge>
+                      )}
                     </td>
                   </tr>
                 );
@@ -650,11 +654,13 @@ function GraficoEgresos({ egresos, filteredIds }) {
    BenchmarkCard (with info + semáforo)
    ───────────────────────────────────────────── */
 
-function BenchmarkCard({ actualPct, egresosOperativosPct }) {
+function BenchmarkCard({ actualPct, egresosOperativosPct, reservasSinCostos = 0, totalReservas = 0 }) {
   const [showInfo, setShowInfo] = useState(false);
-  const benchmark = (CONFIG.benchmarks.costo_operativo_std * 100); // 6.4
-  const exceeds = egresosOperativosPct > benchmark;
-  const maxScale = benchmark * 3;
+  const benchmark = CONFIG.benchmarks.costo_total_meta * 100;
+  const alerta = CONFIG.benchmarks.costo_total_alerta * 100;
+  const sinCostos = totalReservas > 0 && reservasSinCostos === totalReservas;
+  const exceeds = !sinCostos && egresosOperativosPct > benchmark;
+  const maxScale = Math.max(alerta * 1.3, egresosOperativosPct * 1.05);
   const ratio = Math.min((egresosOperativosPct / maxScale) * 100, 100);
   const benchmarkPos = Math.min((benchmark / maxScale) * 100, 100);
 
@@ -662,36 +668,36 @@ function BenchmarkCard({ actualPct, egresosOperativosPct }) {
   const semaforoRanges = [
     {
       label: 'Excelente',
-      range: '0% – 8%',
-      desc: 'Costos bajo control',
+      range: `0% – ${benchmark.toFixed(0)}%`,
+      desc: 'Costo total dentro de la meta',
       color: 'emerald',
       bg: 'bg-emerald-500/20',
       border: 'border-emerald-500/40',
       text: 'text-emerald-400',
       icon: CheckCircle,
-      isActive: egresosOperativosPct <= 8,
+      isActive: !sinCostos && egresosOperativosPct <= benchmark,
     },
     {
       label: 'Moderado',
-      range: '8% – 15%',
+      range: `${benchmark.toFixed(0)}% – ${alerta.toFixed(0)}%`,
       desc: 'Revisar qué está subiendo',
       color: 'amber',
       bg: 'bg-amber-500/20',
       border: 'border-amber-500/40',
       text: 'text-amber-400',
       icon: AlertCircle,
-      isActive: egresosOperativosPct > 8 && egresosOperativosPct <= 15,
+      isActive: !sinCostos && egresosOperativosPct > benchmark && egresosOperativosPct <= alerta,
     },
     {
       label: 'Atención',
-      range: '>15%',
+      range: `>${alerta.toFixed(0)}%`,
       desc: 'Costos afectando rentabilidad',
       color: 'red',
       bg: 'bg-red-500/20',
       border: 'border-red-500/40',
       text: 'text-red-400',
       icon: AlertTriangle,
-      isActive: egresosOperativosPct > 15,
+      isActive: !sinCostos && egresosOperativosPct > alerta,
     },
   ];
 
@@ -710,8 +716,8 @@ function BenchmarkCard({ actualPct, egresosOperativosPct }) {
             <Info className="w-4 h-4" />
           </button>
         </h3>
-        <Badge variant={exceeds ? 'danger' : 'ok'}>
-          {exceeds ? 'Por encima' : 'Dentro del objetivo'}
+        <Badge variant={sinCostos ? 'warn' : exceeds ? 'danger' : 'ok'}>
+          {sinCostos ? 'Sin costos registrados' : exceeds ? 'Por encima' : 'Dentro de la meta'}
         </Badge>
       </div>
 
@@ -721,10 +727,10 @@ function BenchmarkCard({ actualPct, egresosOperativosPct }) {
           <div>
             <h4 className="text-sm font-semibold text-gray-200 mb-2">¿Qué es el benchmark operativo?</h4>
             <p className="text-xs text-gray-400 leading-relaxed">
-              Es el porcentaje ideal de costos vs ingresos.
-              Earth Park tiene un benchmark saludable de 6.4%, lo que
-              significa que por cada $100.000 que ingresas, solo $6.400
-              deberían irse en compras operativas estándar.
+              Es el costo total (todos los egresos: proveedores, insumos, personal y servicios) dividido entre los ingresos.
+              La meta de referencia es {benchmark.toFixed(0)}%: por cada $100.000 que ingresas, hasta ${(benchmark * 1000).toLocaleString('es-CO')} se
+              van en costos y el resto es margen. Es una referencia de la industria (hoteles y turismo de naturaleza);
+              puedes ajustarla en Precios → Reservas y costos.
             </p>
           </div>
 
@@ -787,7 +793,7 @@ function BenchmarkCard({ actualPct, egresosOperativosPct }) {
         {/* Actual — now uses operational-only percentage */}
         <div>
           <div className="flex justify-between items-center mb-1.5">
-            <span className="text-xs text-gray-400">Actual (solo operativos)</span>
+            <span className="text-xs text-gray-400">Actual (costo total)</span>
             <span className={`text-sm font-bold tabular-nums ${exceeds ? 'text-red-400' : 'text-emerald-400'}`}>
               {egresosOperativosPct.toFixed(1)}%
             </span>
@@ -801,8 +807,19 @@ function BenchmarkCard({ actualPct, egresosOperativosPct }) {
         </div>
       </div>
 
+      {reservasSinCostos > 0 && (
+        <div className="mt-4 flex items-start gap-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+          <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+          <p className="text-xs text-amber-300">
+            {sinCostos
+              ? 'Ninguna reserva de este período tiene egresos registrados, por eso no se puede medir el costo. Usa «Calcular egresos desde la cotización» en cada reserva.'
+              : `${reservasSinCostos} de ${totalReservas} reservas no tienen egresos registrados; el porcentaje de arriba puede estar subestimado.`}
+          </p>
+        </div>
+      )}
+
       {/* Delta */}
-      <div className="mt-4 flex items-center gap-2 text-sm">
+      {!sinCostos && <div className="mt-4 flex items-center gap-2 text-sm">
         {exceeds ? (
           <>
             <ArrowUpRight className="w-4 h-4 text-red-400" />
@@ -818,13 +835,13 @@ function BenchmarkCard({ actualPct, egresosOperativosPct }) {
             </span>
           </>
         )}
-      </div>
+      </div>}
 
       {exceeds && (
         <div className="mt-3 flex items-start gap-2 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
           <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
           <p className="text-xs text-red-300">
-            Los egresos operativos superan el benchmark establecido. Revisa los costos por reserva.
+            El costo total supera la meta establecida. Revisa los costos por reserva.
           </p>
         </div>
       )}
@@ -1018,10 +1035,12 @@ export default function FinancieroPage() {
     const margen = calcularMargen(ingBrutos, egTotales);
     const salud = alertaSalud(margen);
 
-    // Benchmark: operational-only egresos %
-    const byTipo = getEgresosByTipo(filteredEgresos, null);
-    const egresosOperativosPct = ingBrutos > 0 ? (byTipo.operativo / ingBrutos) * 100 : 0;
-    const actualOpPct = ingBrutos > 0 ? (egTotales / ingBrutos) * 100 : 0;
+    // Benchmark: costo total (todos los egresos) / ingresos. Las reservas sin egresos no cuentan como "costo 0".
+    const conEgresos = new Set(filteredEgresos.map((e) => e.reserva_id));
+    const reservasSinCostos = filteredReservas.filter((r) => !conEgresos.has(r.reserva_id)).length;
+    const costoTotalPct = ingBrutos > 0 ? (egTotales / ingBrutos) * 100 : 0;
+    const egresosOperativosPct = costoTotalPct;
+    const actualOpPct = costoTotalPct;
 
     return {
       reservas: filteredReservas,
@@ -1034,6 +1053,8 @@ export default function FinancieroPage() {
       salud,
       egresosOperativosPct,
       actualOpPct,
+      reservasSinCostos,
+      totalReservas: filteredReservas.length,
       hayDatos: filteredReservas.length > 0 || filteredEgresos.length > 0,
     };
   }, [periodo, reservas, egresos]);
@@ -1164,10 +1185,10 @@ export default function FinancieroPage() {
               />
               <MetricCard
                 label="Margen Bruto"
-                value={`${(datosFiltrados.margen * 100).toFixed(1)}%`}
-                sub={datosFiltrados.salud.mensaje}
+                value={datosFiltrados.egTotales === 0 && datosFiltrados.ingBrutos > 0 ? '—' : `${(datosFiltrados.margen * 100).toFixed(1)}%`}
+                sub={datosFiltrados.egTotales === 0 && datosFiltrados.ingBrutos > 0 ? 'sin costos registrados' : datosFiltrados.reservasSinCostos > 0 ? `${datosFiltrados.reservasSinCostos} reservas sin egresos` : datosFiltrados.salud.mensaje}
                 icon={Percent}
-                colorVariant={saludVariant(datosFiltrados.salud.nivel)}
+                colorVariant={datosFiltrados.egTotales === 0 && datosFiltrados.ingBrutos > 0 ? 'bark' : saludVariant(datosFiltrados.salud.nivel)}
               />
             </div>
           </section>
@@ -1176,7 +1197,7 @@ export default function FinancieroPage() {
           <FinancialAlerts />
 
           {/* 2. Benchmark */}
-          <BenchmarkCard actualPct={datosFiltrados.actualOpPct} egresosOperativosPct={datosFiltrados.egresosOperativosPct} />
+          <BenchmarkCard actualPct={datosFiltrados.actualOpPct} egresosOperativosPct={datosFiltrados.egresosOperativosPct} reservasSinCostos={datosFiltrados.reservasSinCostos} totalReservas={datosFiltrados.totalReservas} />
 
           {/* 3. Reporte de estrategias con filtro de período */}
           <div className="space-y-3">

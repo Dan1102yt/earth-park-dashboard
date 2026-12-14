@@ -243,7 +243,7 @@ export function alertaSalud(margen) {
   if (margen >= CONFIG.benchmarks.margen_minimo_pct) {
     return { nivel: "ok",   mensaje: "Margen saludable" };
   }
-  if (margen >= 0.70) {
+  if (margen >= CONFIG.benchmarks.margen_alerta_pct) {
     return { nivel: "warn", mensaje: "Margen bajo — revisar egresos" };
   }
   return { nivel: "danger", mensaje: "Margen crítico — acción urgente" };

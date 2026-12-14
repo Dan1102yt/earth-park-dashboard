@@ -41,8 +41,12 @@ export const CONFIG = {
     capacidad_total_interna: 7,
   },
 
+  // Referencias de la industria (hotelería y turismo de naturaleza): margen operativo cercano al 35–40 %.
+  // Son un punto de partida; se editan en Precios → Reservas y costos y se afinan con los egresos reales de Earth Park.
   benchmarks: {
-    margen_minimo_pct:  0.85,
-    costo_operativo_std: 0.064,
+    costo_total_meta:    0.65, // costo total / ingresos: hasta aquí está en meta
+    costo_total_alerta:  0.70, // por encima de esto, atención
+    margen_minimo_pct:   0.35, // margen mínimo saludable (1 − costo meta)
+    margen_alerta_pct:   0.30, // por debajo de esto, crítico
   },
 };
