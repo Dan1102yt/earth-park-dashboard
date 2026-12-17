@@ -10,11 +10,18 @@ const MODEL = MODELO_CLAUDE;
 const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
 async function preguntar(prompt, max = 4000) {
-  const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: max, system: SISTEMA_AGENTE, messages: [{ role: "user", content: prompt }] });
-  const texto = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
-  const obj = extraerObjetoJSON(texto);
-  if (!obj) throw new Error("El agente respondió algo que no se pudo leer. Intenta de nuevo.");
-  return obj;
+  let ultimo = null;
+  // Hasta 3 intentos: si la respuesta se cortó por espacio, el siguiente intento da más margen; si vino mal escrita, se repite.
+  for (let intento = 0; intento < 3; intento++) {
+    const margen = ultimo?.stop_reason === "max_tokens" ? Math.min(16000, max * 2 ** intento * 1.5) : max;
+    const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: Math.round(margen), system: SISTEMA_AGENTE, messages: [{ role: "user", content: prompt }] });
+    const texto = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+    const obj = extraerObjetoJSON(texto);
+    if (obj) return obj;
+    ultimo = { stop_reason: data?.stop_reason, texto };
+  }
+  const motivo = ultimo.stop_reason === "max_tokens" ? "se cortó por falta de espacio" : "vino mal escrita";
+  throw new Error(`El agente respondió algo que no se pudo leer (${motivo}). Empieza así: «${(ultimo.texto || "").trim().slice(0, 120)}»`);
 }
 
 const FORMATOS = `- "reel": video explicativo/documental (se produce en Videos cine IA). Curiosidades de naturaleza, ciencia del
@@ -88,7 +95,7 @@ Responde ÚNICAMENTE con JSON válido:
  "objetivo":"alcance|guardados|conversación|reservas","dia":"YYYY-MM-DD","hora":"HH:MM"}]}
 Usa comillas simples dentro de los textos; nunca comillas dobles dentro de los valores.`;
   if (!dias.length) throw new Error("Esa semana ya terminó. Pide el plan de la próxima.");
-  const r = await preguntar(prompt, 3500);
+  const r = await preguntar(prompt, 6000);
   if (!Array.isArray(r.propuestas) || !r.propuestas.length) throw new Error("El plan llegó vacío. Intenta de nuevo.");
   r.propuestas = ajustarALaSemana(r.propuestas, semana, n);
   return r;

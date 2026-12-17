@@ -16,7 +16,10 @@ export function extraerObjetoJSON(texto) {
   const ini = limpio.indexOf("{");
   const fin = limpio.lastIndexOf("}");
   if (ini !== -1 && fin > ini) {
-    try { return JSON.parse(limpio.slice(ini, fin + 1)); } catch {}
+    const trozo = limpio.slice(ini, fin + 1);
+    try { return JSON.parse(trozo); } catch {}
+    // Errores comunes del modelo: comas sobrantes antes de } o ]
+    try { return JSON.parse(trozo.replace(/,\s*([}\]])/g, "$1")); } catch {}
   }
   return null;
 }
