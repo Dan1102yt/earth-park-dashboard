@@ -769,7 +769,9 @@ async function tiktokBorrador(env, fila, origenWorker) {
 
 /** Fotos del carrusel para TikTok (solo archivos del bucket "videos" de Supabase) + archivo de verificación. */
 async function tiktokFoto(env, ruta) {
-  if (env.TIKTOK_VERIF_ARCHIVO && ruta === env.TIKTOK_VERIF_ARCHIVO) {
+  // El archivo se sirve con o sin ".txt" al final (TikTok lo pide con la extensión)
+  const sinTxt = (x) => String(x || "").replace(/\.txt$/i, "");
+  if (env.TIKTOK_VERIF_ARCHIVO && sinTxt(ruta) === sinTxt(env.TIKTOK_VERIF_ARCHIVO)) {
     return new Response(env.TIKTOK_VERIF_CONTENIDO || "", { headers: { "Content-Type": "text/plain" } });
   }
   if (!/^instagram\/[\w.-]+\.(jpg|jpeg|webp)$/i.test(ruta)) return new Response("No encontrado", { status: 404 });
