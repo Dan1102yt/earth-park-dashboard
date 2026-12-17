@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { marcarPlan } from "../oficina/usePlan";
 import {
@@ -73,6 +73,11 @@ function ResultadoCarrusel({ r, nuevo, planId, resultadoId, onGuardar }) {
     const id = setTimeout(() => { onGuardar(resultadoId, { ...r, slides, caption: cap }); setCambios(false); }, 1200);
     return () => clearTimeout(id);
   }, [slides, cap, cambios, resultadoId, onGuardar, r]);
+  const guardarFondos = useCallback(async (fondos_guardados) => {
+    if (!resultadoId || !onGuardar) return;
+    await onGuardar(resultadoId, { ...r, slides, caption: cap, fondos_guardados });
+    setCambios(false);
+  }, [resultadoId, onGuardar, r, slides, cap]);
   const editarSlide = (i, c) => { setSlides((ss) => ss.map((s, j) => (j === i ? { ...s, ...c } : s))); setCambios(true); };
   const caption = `${cap}\n\n${(r.hashtags || []).join(" ")}`.trim();
   return (
@@ -84,7 +89,8 @@ function ResultadoCarrusel({ r, nuevo, planId, resultadoId, onGuardar }) {
         </div>
       )}
       <CarruselVisual carrusel={r} autoIA={nuevo} planId={planId} resultadoId={resultadoId}
-        slidesEditados={slides} onEditarSlide={editarSlide} caption={cap} />
+        slidesEditados={slides} onEditarSlide={editarSlide} caption={cap}
+        onGuardarFondos={resultadoId ? guardarFondos : null} />
       <div className="rounded-xl p-4 space-y-3" style={tarjeta}>
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wide">Caption + hashtags</p>

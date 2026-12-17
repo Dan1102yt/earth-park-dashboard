@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
-  Upload, Download, Share2, Loader2, ImageOff, Wand2, Images, AlertCircle, LayoutGrid, Type, X,
+  Upload, Download, Share2, Loader2, ImageOff, Wand2, Images, AlertCircle, LayoutGrid, Type, X, Check,
 } from "lucide-react";
 import SelectorFotos from "../comun/SelectorFotos";
 import { TEMAS } from "../animado/motor";
@@ -32,6 +32,12 @@ function descargarBlob(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// Firma de la selección de fotos (para saber si hay cambios sin guardar)
+const firmaSeleccion = (fondos, color) => JSON.stringify([color, fondos.map((f) => [
+  f.modo === "collage" ? "collage" : f.modo === "drive" ? "drive" : "temporal",
+  f.modo === "collage" ? (f.collage || []).map((x) => x.id) : (f.elegida || f.opciones?.[f.idx])?.id || null,
+])]);
+
 // Prompt de IA para una slide (el del agente, o uno armado a partir de la descripción)
 const promptIA = (s, variante) =>
   (s.prompt_ia || s.foto || s.titulo || "").replace(/\*/g, "") + (variante ? ` (variation ${variante})` : "");
@@ -42,7 +48,7 @@ const promptIA = (s, variante) =>
  * autoIA: si es true, genera de una vez las imágenes IA (solo para carruseles recién creados,
  * para no gastar al abrir uno viejo del historial).
  */
-export default function CarruselVisual({ carrusel, autoIA = false, planId = null, resultadoId = null, slidesEditados = null, onEditarSlide = null, caption = null }) {
+export default function CarruselVisual({ carrusel, autoIA = false, planId = null, resultadoId = null, slidesEditados = null, onEditarSlide = null, caption = null, onGuardarFondos = null }) {
   const slides = slidesEditados || carrusel.slides || [];
   const [editando, setEditando] = useState(null); // índice de la slide con el editor de texto abierto
   const total = slides.length;
@@ -57,6 +63,18 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
   const [color, setColor] = useState(carrusel.color || "bosque");
   const [selector, setSelector] = useState(null); // { i, multiple }
   const [envio, setEnvio] = useState(null);         // { cargando, ok, error }
+  const [guardado, setGuardado] = useState(""); // firma de la selección guardada ("" = nada guardado todavía)
+  const [guardando, setGuardando] = useState(false);
+
+  // Clave del carrusel: cambia solo con otro carrusel (otra categoría de fotos o otro resultado del historial).
+  // Que se le asigne un id al guardarse, o que se edite el texto, NO cuenta como otro carrusel.
+  const claveRef = useRef({ id: null, base: null, n: 0 });
+  const baseSlides = slides.map((x) => `${x.categoria_foto}/${x.fondo}`).join(",");
+  const kr = claveRef.current;
+  if (kr.base !== baseSlides || (resultadoId && kr.id && kr.id !== resultadoId)) kr.n += 1;
+  kr.base = baseSlides;
+  kr.id = resultadoId ?? kr.id;
+  const claveCarrusel = kr.n;
 
   const actualizar = (i, cambio) =>
     setFondos((fs) => fs.map((f, j) => (j === i ? { ...f, ...(typeof cambio === "function" ? cambio(f) : cambio) } : f)));
@@ -71,7 +89,8 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
       const todas = await obtenerTodasLasFotos();
       const usadas = new Set();
       const asignados = [];
-      for (const s of slides) {
+      const guardadosPrev = carrusel.fondos_guardados;
+      for (const [k, s] of slides.entries()) {
         const cat = buscarCategoria(cats, s.categoria_foto);
         let opciones = cat ? await obtenerFotos(cat) : [];
         if (!opciones.length) opciones = todas;
@@ -79,6 +98,24 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
         const base = libres.length ? libres : opciones;
         const elegida = base.length ? base[Math.floor(Math.random() * base.length)] : null;
         if (elegida) usadas.add(elegida.id);
+        const g = guardadosPrev?.fondos?.[k];
+        if (g && (g.modo === "drive" || g.modo === "collage")) {
+          // Selección que ya habías guardado: se respeta tal cual (nada al azar)
+          const fija = g.modo === "drive" && g.elegida ? g.elegida : null;
+          if (fija) usadas.add(fija.id);
+          asignados.push({
+            modo: g.modo === "collage" && g.collage?.length ? "collage" : "drive",
+            collage: g.collage?.length ? g.collage : null,
+            sugeridoIA: s.fondo === "ia",
+            opciones,
+            elegida: fija,
+            idx: fija ? Math.max(0, opciones.findIndex((f) => f.id === fija.id)) : 0,
+            propia: null,
+            ia: { url: null, cargando: false, error: null, variante: 0 },
+            restaurada: true,
+          });
+          continue;
+        }
         const quiereIA = s.fondo === "ia";
         const quiereCollage = s.fondo === "collage" && opciones.length >= 2;
         const collageFotos = quiereCollage
@@ -94,11 +131,17 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
           ia: { url: null, cargando: false, error: null, variante: 0 },
         });
       }
-      if (vivo) { setFondos(asignados); setPreparando(false); }
+      if (vivo) {
+        setFondos(asignados);
+        if (guardadosPrev?.color) setColor(guardadosPrev.color);
+        setGuardado(guardadosPrev ? firmaSeleccion(asignados, guardadosPrev.color || color) : "");
+        setPreparando(false);
+      }
     })();
     return () => { vivo = false; };
+    // Solo se reinicia con otro carrusel (no cuando se guarda el texto o la selección del mismo)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carrusel]);
+  }, [claveCarrusel]);
 
   // 2) Generar las imágenes IA que hagan falta
   useEffect(() => {
@@ -147,6 +190,26 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firmas, textos, preparando, dibujar]);
+
+  /* ─── Guardar la selección de fotos ─── */
+  const seleccionActual = () => ({
+    color,
+    fondos: fondos.map((f) => ({
+      modo: f.modo === "collage" ? "collage" : "drive", // la foto subida y la IA no se pueden guardar (son temporales)
+      elegida: f.elegida || f.opciones?.[f.idx] || null,
+      collage: f.modo === "collage" ? f.collage : null,
+    })),
+  });
+  const sinGuardar = firmaSeleccion(fondos, color) !== guardado;
+  const temporales = fondos.filter((f) => f.modo === "ia" || f.modo === "propia").length;
+  const guardarFondos = async () => {
+    if (!onGuardarFondos) return;
+    setGuardando(true);
+    try {
+      await onGuardarFondos(seleccionActual());
+      setGuardado(firmaSeleccion(fondos, color));
+    } finally { setGuardando(false); }
+  };
 
   /* ─── Acciones ─── */
   const elegirFotos = (fotos) => {
@@ -213,6 +276,13 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
           <span className="text-fuchsia-300">IA</span> = imagen generada para ideas y conceptos.
         </p>
         <div className="flex gap-2 flex-wrap">
+          {onGuardarFondos && (
+            <button onClick={guardarFondos} disabled={!sinGuardar || guardando || preparando}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold disabled:opacity-60 ${sinGuardar ? "text-amber-950 bg-amber-300 hover:bg-amber-200" : "text-emerald-300 border border-emerald-500/40"}`}>
+              {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+              {sinGuardar ? "Guardar fotos" : "Fotos guardadas"}
+            </button>
+          )}
           {sugeridasSinGenerar > 0 && (
             <button onClick={() => fondos.forEach((f, i) => f.sugeridoIA && f.modo !== "ia" && usarIA(i))}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-fuchsia-200 border border-fuchsia-500/40 hover:bg-fuchsia-500/10">
@@ -240,6 +310,12 @@ export default function CarruselVisual({ carrusel, autoIA = false, planId = null
         </div>
       </div>
 
+      {onGuardarFondos && (sinGuardar || temporales > 0) && !preparando && (
+        <p className="text-xs text-amber-300">
+          {sinGuardar ? "Tienes cambios sin guardar: si sales, las fotos se vuelven a elegir. " : ""}
+          {temporales > 0 ? `${temporales} slide(s) usan IA o una foto subida; esas no se guardan (al volver verás una foto de Drive en su lugar).` : ""}
+        </p>
+      )}
       {envio?.ok && <p className="text-xs text-lime-300">✓ Listo. Lu ya lo tiene: en Marketing → Oficina IA, en "Plan aprobado", ponle fecha y toca Programar (o Publicar ya).</p>}
       {envio?.error && <p className="text-xs text-red-300">{envio.error}</p>}
       <div className="flex items-center gap-2 flex-wrap">
