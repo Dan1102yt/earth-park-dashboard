@@ -665,7 +665,7 @@ async function kpisRedes(env, usuarios) {
 
 /* ── TikTok ─────────────────────────────────────────────────
    Secretos: TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET. Almacenamiento: EP_KV (KV de Cloudflare).
-   Para carruseles (fotos), TikTok exige un prefijo de URL verificado: TIKTOK_VERIF_ARCHIVO + TIKTOK_VERIF_CONTENIDO. */
+   Para carruseles (fotos), TikTok exige un prefijo de URL verificado: TIKTOK_VERIF_ARCHIVO + TIKTOK_VERIF_CONTENIDO (y, para Sandbox, TIKTOK_VERIF_ARCHIVO2 + TIKTOK_VERIF_CONTENIDO2). */
 const TT = "https://open.tiktokapis.com/v2";
 
 function tiktokKV(env) {
@@ -769,10 +769,13 @@ async function tiktokBorrador(env, fila, origenWorker) {
 
 /** Fotos del carrusel para TikTok (solo archivos del bucket "videos" de Supabase) + archivo de verificación. */
 async function tiktokFoto(env, ruta) {
-  // El archivo se sirve con o sin ".txt" al final (TikTok lo pide con la extensión)
+  // Archivos de verificación de TikTok (uno por ambiente: Producción y Sandbox), con o sin ".txt" al final
   const sinTxt = (x) => String(x || "").replace(/\.txt$/i, "");
-  if (env.TIKTOK_VERIF_ARCHIVO && sinTxt(ruta) === sinTxt(env.TIKTOK_VERIF_ARCHIVO)) {
-    return new Response(env.TIKTOK_VERIF_CONTENIDO || "", { headers: { "Content-Type": "text/plain" } });
+  for (const n of ["", "2"]) {
+    const archivo = env[`TIKTOK_VERIF_ARCHIVO${n}`];
+    if (archivo && sinTxt(ruta) === sinTxt(archivo)) {
+      return new Response(env[`TIKTOK_VERIF_CONTENIDO${n}`] || "", { headers: { "Content-Type": "text/plain" } });
+    }
   }
   if (!/^instagram\/[\w.-]+\.(jpg|jpeg|webp)$/i.test(ruta)) return new Response("No encontrado", { status: 404 });
   const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/public/videos/${ruta}`);
