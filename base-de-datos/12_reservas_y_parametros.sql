@@ -19,6 +19,7 @@ CREATE INDEX IF NOT EXISTS egresos_dash_reserva ON egresos_dash (reserva_id);
 
 -- Precios y costos que se editan en Precios → Reservas y costos.
 -- clave: planes | config | costos_productos   (lo que no esté aquí usa el valor por defecto del código)
+-- También: encuestas_grupos → { "<pestaña de la hoja de encuestas>": personas en el grupo } (pantalla Encuestas)
 CREATE TABLE IF NOT EXISTS parametros (
   clave           text        PRIMARY KEY,
   valor           jsonb       NOT NULL DEFAULT '{}',

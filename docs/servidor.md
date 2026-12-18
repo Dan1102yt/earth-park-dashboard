@@ -32,6 +32,14 @@ Lee la hoja "Earth Park – Respuestas de encuestas" (la crea el script de Googl
 
 La primera fila de cada pestaña son las preguntas. Las de cuadrícula llegan como `Pregunta [fila]`. La pantalla **Encuestas** (`/encuestas`) hace los cálculos en `src/modulos/encuestas/calculo.js`.
 
+También lee los formularios que se diseñan a mano para cada grupo (preguntas sueltas de 1 a 5 o de 1 a 10, sin NPS):
+
+- **Grupo y plan:** el nombre de la pestaña es el grupo (por ejemplo "Pasadía – Bomberos Tocancipá"). Si la pestaña no dice el plan, se busca en los encabezados ("Hollywood Boyacense" → Pasadía, "Conoce y descansa" → 2D1N, "Tesoros" → 3D2N).
+- **Calificaciones:** cualquier columna cuyas respuestas sean todas números de 0 a 10. Es de 10 si el encabezado dice "1 a 10" o "0 a 10" o si alguna respuesta pasa de 5; si no, de 5. Para los rankings todo se pasa a 1–5.
+- **Categorías:** "guía" → Equipo y guianza; alimentos, almuerzo, desayuno o cena → Comida; aliados, Macantour, minería, lancha, mirador, murales, cascada… → Aliados y recorridos externos; el resto → Experiencias Earth Park.
+- **Textos:** "publicar en redes" → Testimonios para redes; "aliado <nombre>" → Comentarios para aliados; recomendaciones, sugerencias o mejorar → Qué mejorar (sin "Ninguna", "Todo bien"…); el resto → Comentarios.
+- **Personas por grupo** (para la tasa de respuesta): se escriben en la pantalla y se guardan en Supabase, tabla `parametros`, clave `encuestas_grupos` (`{ "<pestaña>": personas }`).
+
 Para conectarla:
 
 1. Comparte la hoja como **lector** con el correo de la cuenta de servicio de Google (el mismo que ya lee las otras hojas).

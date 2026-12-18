@@ -5,11 +5,11 @@ const colorMap = {
   danger: { border: "border-l-red-500",      bg: "bg-red-500/15",     text: "text-red-400",     glow: "metric-glow-danger"},
 };
 
-export default function MetricCard({ label, value, sub, icon: Icon, colorVariant = "earth", className = "" }) {
+export default function MetricCard({ label, value, sub, icon: Icon, colorVariant = "earth", className = "", title }) {
   const c = colorMap[colorVariant] || colorMap.earth;
 
   return (
-    <div
+    <div title={title}
       className={`glass-card border-l-4 ${c.border} ${c.glow} p-4 sm:p-5 animate-slide-up ${className}`}
     >
       <div className="flex items-start justify-between">

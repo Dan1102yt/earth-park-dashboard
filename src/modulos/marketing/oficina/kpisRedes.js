@@ -8,7 +8,7 @@ export const DIAS_ENTRE_KPIS = 6;
 
 /** Cuentas de cerebro/competencia.md → [{ usuario, tipo, nota }] */
 export function cuentasSeguidas(texto = LISTA) {
-  return texto.split("\n").map((l) => l.match(/^\s*-\s*@([\w.]+)\s*\|\s*(competencia|referente)\s*(?:\|\s*(.*))?$/i))
+  return texto.split(/\r?\n/).map((l) => l.match(/^\s*-\s*@([\w.]+)\s*\|\s*(competencia|referente)\s*(?:\|\s*(.*))?$/i))
     .filter(Boolean).map((m) => ({ usuario: m[1].toLowerCase(), tipo: m[2].toLowerCase(), nota: (m[3] || "").trim() }));
 }
 
