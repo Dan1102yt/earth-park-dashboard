@@ -23,7 +23,25 @@ function toCSV(headers, rows) {
   ].join("\n");
 }
 
-export default function ExportButton() {
+// Con `filas` descarga solo ese CSV (p. ej. el resumen de Encuestas); sin props exporta reservas y egresos.
+export default function ExportButton({ filas, nombreArchivo = "export.csv", etiqueta = "CSV" }) {
+  if (filas) {
+    const descargar = () => {
+      if (!filas.length) return;
+      // BOM para que Excel lea bien las tildes
+      downloadFile("\uFEFF" + toCSV(Object.keys(filas[0]), filas), nombreArchivo, "text/csv;charset=utf-8");
+    };
+    return (
+      <button onClick={descargar} disabled={!filas.length} className="btn-secondary text-xs flex items-center gap-1.5 disabled:opacity-50">
+        <Download className="w-3.5 h-3.5" />
+        {etiqueta}
+      </button>
+    );
+  }
+  return <ExportarTodo />;
+}
+
+function ExportarTodo() {
   const { state } = useReservas();
 
   const handleJSON = () => {

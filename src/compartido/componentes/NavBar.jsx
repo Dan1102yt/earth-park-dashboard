@@ -24,6 +24,7 @@ import {
   FileSignature,
   Tags,
   Store,
+  ClipboardCheck,
 } from "lucide-react";
 
 function InstagramIcon({ className }) {
@@ -53,6 +54,7 @@ const GRUPOS = [
     { path: "/nueva",        label: "Nueva",        icon: PlusCircle   },
     { path: "/cocina",       label: "Cocina",       icon: ChefHat      },
     { path: "/hospedaje",    label: "Hospedaje",    icon: BedDouble    },
+    { path: "/encuestas",    label: "Encuestas",    icon: ClipboardCheck },
   ] },
   { titulo: "Ventas", items: [
     { path: "/cotizaciones", label: "Cotizaciones", icon: FileSignature },

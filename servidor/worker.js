@@ -175,6 +175,37 @@ export default {
       }
     }
 
+    // ── Ruta: encuestas de satisfacción (Google Forms → hoja, una pestaña por plan) ──
+    // El ID de la hoja va en la variable ENCUESTAS_SHEET_ID de Cloudflare, no en el código.
+    // Trae nombres y celulares: solo responde al panel (mismo filtro de origen que /ig/).
+    if (path === "/sheets/read-encuestas") {
+      const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      try {
+        const origen = request.headers.get("Origin") || "";
+        if (origen && !/^https:\/\/dan1102yt\.github\.io$|^http:\/\/localhost(:\d+)?$/.test(origen)) return json({ error: "Origen no permitido" }, 403);
+        const sheetId = env.ENCUESTAS_SHEET_ID;
+        if (!sheetId) return json({ error: "Falta la variable ENCUESTAS_SHEET_ID en Cloudflare" }, 500);
+        const token = await getGoogleToken(env);
+        const auth = { headers: { Authorization: `Bearer ${token}` } };
+        const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}`;
+
+        const meta = await (await fetch(`${base}?fields=sheets.properties.title`, auth)).json();
+        if (meta.error) throw new Error(meta.error.message || "No pude abrir la hoja de encuestas");
+        const titulos = (meta.sheets || []).map((s) => s.properties.title);
+        if (!titulos.length) return json({ pestañas: [] });
+
+        const rangos = titulos.map((t) => `ranges=${encodeURIComponent(`'${t.replace(/'/g, "''")}'`)}`).join("&");
+        const datos = await (await fetch(`${base}/values:batchGet?${rangos}`, auth)).json();
+        if (datos.error) throw new Error(datos.error.message || "No pude leer las respuestas");
+
+        return json({
+          pestañas: titulos.map((titulo, i) => ({ titulo, values: datos.valueRanges?.[i]?.values || [] })),
+        });
+      } catch (err) {
+        return json({ error: err.message }, 500);
+      }
+    }
+
     // ── Ruta: Google Drive - listar archivos de una carpeta ──
     if (path === "/drive/list") {
       try {
