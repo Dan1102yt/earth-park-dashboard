@@ -5,6 +5,19 @@ import { Loader2, Folder, ChevronRight, Check, Play } from "lucide-react";
 import { obtenerCategorias, obtenerContenido } from "../agente/fotosCarrusel";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
+// Última carpeta abierta (por tipo: fotos o videos). Al volver a abrir el explorador arranca ahí,
+// así no hay que navegar de nuevo para la siguiente escena. Queda guardada en este navegador.
+const claveUltima = (tipo) => `ep_drive_ultima_${tipo}`;
+function leerUltima(tipo) {
+  try {
+    const r = JSON.parse(localStorage.getItem(claveUltima(tipo)) || "null");
+    return Array.isArray(r) && r.length && r.every((c) => c?.id && c?.nombre) ? r : null;
+  } catch { return null; }
+}
+function guardarUltima(tipo, ruta) {
+  try { localStorage.setItem(claveUltima(tipo), JSON.stringify(ruta.map(({ id, nombre }) => ({ id, nombre })))); } catch { /* sin almacenamiento */ }
+}
+
 const fotoGrande = (f) => `${WORKER_URL}/drive/image?id=${encodeURIComponent(f.id)}`;
 
 function Miniatura({ foto, marcada, orden, onClick }) {
@@ -38,7 +51,7 @@ function MiniaturaVideo({ video, onClick }) {
 
 /**
  * tipo: "foto" (por defecto) o "video" · categoriasExtra: carpetas que se agregan al inicio (ej. CONTENIDO)
- * categoriaSugerida: nombre de carpeta para abrir de una vez
+ * categoriaSugerida: nombre de carpeta para abrir si todavía no hay una última carpeta guardada
  * esMarcada(foto) → número de orden o true · onTocar(foto)
  */
 export default function ExploradorDrive({ categoriaSugerida, esMarcada = () => false, onTocar, tipo = "foto", categoriasExtra = [] }) {
@@ -50,11 +63,16 @@ export default function ExploradorDrive({ categoriaSugerida, esMarcada = () => f
     obtenerCategorias().then((base) => {
       const cs = [...categoriasExtra, ...base];
       setCats(cs);
+      const ultima = leerUltima(tipo);
+      const raiz = ultima && cs.find((x) => x.id === ultima[0].id);
+      if (raiz) { setRuta([raiz, ...ultima.slice(1)]); return; }
       const n = (categoriaSugerida || "").toLowerCase();
       const c = cs.find((x) => n && (x.nombre.toLowerCase().includes(n) || n.includes(x.nombre.toLowerCase()))) || cs[0];
       if (c) setRuta([c]);
     });
-  }, [categoriaSugerida]);
+  }, [categoriaSugerida]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (ruta.length) guardarUltima(tipo, ruta); }, [ruta, tipo]);
 
   const actual = ruta.at(-1);
   const chipActivo = useRef(null);

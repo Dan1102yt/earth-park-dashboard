@@ -13,25 +13,22 @@ const VERDE = "#a3e635";
 // Dónde va cada cosa (fracción del alto). En vertical se respetan las zonas que tapan Instagram y TikTok
 // (arriba el nombre de la cuenta, abajo los botones y la descripción).
 export const POSICIONES = ["arriba", "centro", "abajo"];
-const ZONA_TEXTO = { vertical: { arriba: 0.2, centro: 0.5, abajo: 0.72 }, horizontal: { arriba: 0.16, centro: 0.52, abajo: 0.8 } };
+// Texto arriba: el borde de arriba del bloque (con la rayita verde) arranca en esa fracción, justo debajo del nombre de la cuenta.
+// Texto abajo: la última línea termina en esa fracción, justo encima de los botones y la descripción.
+const ZONA_TEXTO = { vertical: { arriba: 0.13, centro: 0.5, abajo: 0.8 }, horizontal: { arriba: 0.08, centro: 0.52, abajo: 0.88 } };
 const ZONA_SUBS = { vertical: { arriba: 0.16, abajo: 0.84 }, horizontal: { arriba: 0.11, abajo: 0.92 } };
 
 /**
  * Línea base de la primera línea del texto en pantalla.
- * Si los subtítulos van arriba y el texto también, el texto baja para no chocar.
+ * Si los subtítulos van del mismo lado que el texto, el texto se corre hacia el centro para no chocar.
  */
 export function yTexto({ W, H, pos = "centro", posSubs = "abajo", conSubs = false, lineas = 1, tam = 76 }) {
   const f = H > W ? "vertical" : "horizontal";
   const z = ZONA_TEXTO[f][pos] ?? ZONA_TEXTO[f].centro;
   const alto = lineas * tam * 1.12;
-  if (pos === "arriba") {
-    const empuje = conSubs && posSubs === "arriba" ? tam * 1.4 : 0;
-    return H * z + tam * 1.25 + empuje;
-  }
-  if (pos === "abajo") {
-    const empuje = conSubs && posSubs === "abajo" && f === "horizontal" ? tam * 0.9 : 0;
-    return H * z - alto + tam - empuje;
-  }
+  const empuje = conSubs && posSubs === pos ? tam * 1.5 : 0;
+  if (pos === "arriba") return H * z + tam * 1.05 + empuje;
+  if (pos === "abajo") return H * z - (lineas - 1) * tam * 1.12 - empuje;
   return H * z - alto / 2 + tam * 0.85;
 }
 

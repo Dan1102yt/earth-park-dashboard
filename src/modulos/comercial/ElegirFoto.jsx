@@ -6,8 +6,14 @@ import SelectorFotos from "../marketing/comun/SelectorFotos";
 import { supabase } from "../../compartido/lib/supabaseClient";
 import { FOTOS_INCLUIDAS, urlFoto, explicarSubida } from "./datos";
 
-export default function ElegirFoto({ titulo, onElegir, onCerrar }) {
-  const [drive, setDrive] = useState(false);
+// Si la última foto se eligió de Drive, la próxima vez se abre Drive de una vez (en la última carpeta).
+const CLAVE_DRIVE = "ep_elegir_foto_drive";
+const leerDrive = () => { try { return localStorage.getItem(CLAVE_DRIVE) === "1"; } catch { return false; } };
+const recordarDrive = (si) => { try { localStorage.setItem(CLAVE_DRIVE, si ? "1" : "0"); } catch { /* sin almacenamiento */ } };
+
+export default function ElegirFoto({ titulo, onElegir: alElegir, onCerrar }) {
+  const [drive, setDrive] = useState(leerDrive);
+  const onElegir = (ref) => { recordarDrive(String(ref).startsWith("drive:")); alElegir(ref); };
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState("");
 
