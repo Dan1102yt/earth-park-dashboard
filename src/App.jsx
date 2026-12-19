@@ -26,6 +26,8 @@ import CotizacionesPage from "./modulos/comercial/CotizacionesPage";
 import PreciosPage from "./modulos/comercial/PreciosPage";
 import TiendaPage from "./modulos/tienda/TiendaPage";
 import EncuestasPage from "./modulos/encuestas/EncuestasPage";
+import VentasContenidoPage from "./modulos/marketing/ventas/VentasContenidoPage";
+import ListaTomasPage from "./modulos/marketing/tomas/ListaTomasPage";
 
 function AppContent() {
   const { usuario, loading } = useAuth();
@@ -70,6 +72,8 @@ function AppContent() {
               <Route path="/marketing/oficina" element={<OficinaPage />} />
               <Route path="/marketing/cavipetrol" element={<CavipetrolPage />} />
               <Route path="/marketing/guion" element={<GuionPropioPage />} />
+              <Route path="/marketing/ventas" element={<VentasContenidoPage />} />
+              <Route path="/marketing/tomas" element={<ListaTomasPage />} />
               <Route path="/devoluciones" element={<Devoluciones />} />
               <Route path="/cotizaciones" element={<CotizacionesPage />} />
               <Route path="/precios" element={<PreciosPage />} />

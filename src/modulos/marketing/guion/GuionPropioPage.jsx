@@ -1,7 +1,7 @@
 // Video con guion propio: pegas un guion (tiempos, locución, texto en pantalla), eliges fotos reales
 // para cada escena, se genera la voz, se agrega música y se descarga en 9:16 y 16:9.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Play, Pause, Mic, Music, Download, Plus, Trash2, Wand2, Save, FileText, X, ImagePlus, Loader2, Film, Scissors } from "lucide-react";
 import { createPortal } from "react-dom";
 import { listarVoces, generarVoz, contextoAudio } from "../animado/voz";
@@ -18,6 +18,8 @@ import { subirVideo, cargarVideo, prepararVideos, planosVisibles, urlVideo } fro
 import { dibujarFrameGuion, FORMATOS, POSICIONES, BANNER_INICIAL, textoBanner } from "./motorGuion";
 import { mezclar, leerMusica } from "./audio";
 import { promptOrdenarGuion } from "./guionPrompt";
+import { normalizarTomas } from "../../../compartido/utilidades/origenReservas";
+import { guardarTomasEnPlan, crearPiezaConTomas } from "../tomas/datosTomas";
 import { PROMO_HOLLYWOOD, PROYECTO_VACIO } from "./plantillas";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
@@ -56,6 +58,17 @@ export default function GuionPropioPage() {
   const [aviso, setAviso] = useState("");
   const [eligiendo, setEligiendo] = useState(null); // índice de escena
   const [pegando, setPegando] = useState(false);
+  // Si se abrió desde el plan de la Oficina (?plan=<id>), las tomas de Mateo quedan en esa pieza
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [planId, setPlanId] = useState(params.get("plan") || null);
+  const abrirTomas = async () => {
+    try {
+      let id = planId;
+      if (!id) { id = (await crearPiezaConTomas({ tema: proyecto.titulo, tomas: proyecto.tomas })).id; setPlanId(id); }
+      navigate(`/marketing/tomas?plan=${id}`);
+    } catch (e) { setError(`No se pudo abrir la lista de tomas: ${e.message}`); }
+  };
   const [filaId, setFilaId] = useState(null);
   const canvasRef = useRef(null);
   const reproRef = useRef(null);
@@ -221,7 +234,9 @@ export default function GuionPropioPage() {
       const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: 8000, messages: [{ role: "user", content: promptOrdenarGuion(texto) }] });
       const g = extraerObjetoJSON((data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
       if (!g?.escenas?.length) throw new Error("No se pudo leer el guion. Revisa que tenga locución por escena.");
-      nuevoDesde({ titulo: g.titulo || "Video", cta: g.cta || "Reserva tu cupo", musica_sugerida: g.musica_sugerida || "", escenas: g.escenas.map((e) => ({ ...e, fotos: [] })) });
+      const tomas = normalizarTomas(g.tomas);
+      nuevoDesde({ titulo: g.titulo || "Video", cta: g.cta || "Reserva tu cupo", musica_sugerida: g.musica_sugerida || "", escenas: g.escenas.map((e) => ({ ...e, fotos: [] })), tomas });
+      if (planId && tomas.length) await guardarTomasEnPlan(planId, tomas).catch((e) => setError(`Las tomas no quedaron en el plan: ${e.message}`));
       setPegando(false);
       setAviso("Guion listo. Ahora elige las fotos de cada escena.");
     } catch (e) { setError(e.message); }
@@ -314,6 +329,12 @@ export default function GuionPropioPage() {
               <label className="block"><span className="text-xs text-gray-400">Botón final</span>
                 <input className={campo} value={proyecto.cta || ""} onChange={(e) => setProyecto({ ...proyecto, cta: e.target.value })} /></label>
               {proyecto.musica_sugerida && <p className="text-xs text-gray-400 self-end"><Music className="w-3.5 h-3.5 inline mr-1" />Música sugerida: {proyecto.musica_sugerida}</p>}
+              {proyecto.tomas?.length > 0 && (
+                <button onClick={abrirTomas} className="text-xs text-lime-300 border border-lime-500/40 rounded-lg px-2 py-1 self-end"
+                  title={planId ? "Abrir la lista de tomas de esta pieza" : "Crea la pieza en el plan (con su código EP) y abre la lista de tomas"}>
+                  🎬 Lista de tomas ({proyecto.tomas.length})
+                </button>
+              )}
             </div>
           </div>
 

@@ -1,5 +1,5 @@
 // Armar o editar una cotización: plan, personas, actividades por día, fotos, mensaje y PDF.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Trash2, Plus, Eye, Download, Save, Check, Send, CalendarCheck, X, Copy, ImageIcon } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
@@ -8,7 +8,8 @@ import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
 import {
   calcularCotizacion, itemsDesdePlan, itemDeCatalogo, pesos, tituloDia, ESTADOS, CODIGO_GUIA, UNIDADES, fechasTexto, quienesVienen,
 } from "./calculo";
-import { guardarCotizacion, subirPdf, urlFoto } from "./datos";
+import { guardarCotizacion, subirPdf, urlFoto, cargarPiezas, cargarGastos } from "./datos";
+import { CANALES_VENTA, completarOrigen, detectarCodigo } from "../../compartido/utilidades/origenReservas";
 import DocumentoCotizacion from "./DocumentoCotizacion";
 import ElegirFoto from "./ElegirFoto";
 import { prepararImagenes, generarPdf } from "./pdf";
@@ -81,6 +82,18 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
 
   const cambiar = (parche) => setCot((c) => ({ ...c, ...parche }));
   const cambiarCliente = (k, v) => setCot((c) => ({ ...c, cliente: { ...c.cliente, [k]: v } }));
+
+  // Origen de la venta: piezas y gasto de pauta para deducir el canal del código EP-xxx
+  const [origenDatos, setOrigenDatos] = useState({ piezas: [], gastos: [] });
+  const [pidiendoCanal, setPidiendoCanal] = useState(null); // canal elegido al marcar "Reservó" sin canal
+  useEffect(() => {
+    Promise.all([cargarPiezas().catch(() => []), cargarGastos().catch(() => [])]).then(([piezas, gastos]) => setOrigenDatos({ piezas, gastos }));
+  }, []);
+  const cambiarMensajeInicial = (texto) => setCot((c) => ({
+    ...c, mensaje_inicial: texto,
+    ...completarOrigen({ ...c, mensaje_inicial: texto, creado_at: c.creado_at || new Date().toISOString() }, origenDatos),
+  }));
+  const piezaElegida = origenDatos.piezas.find((p) => p.codigo === cot.pieza_codigo);
 
   const elegirPlan = (id) => {
     const p = planes.find((x) => x.id === id);
@@ -166,8 +179,11 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
       setTimeout(() => setAviso(""), 2500);
     } catch (e) { setError(e.message); }
   };
-  const reservo = async () => {
-    const g = await guardar({ estado: "reservada" });
+  // Al reservar se pide el canal si falta (no bloquea: se puede dejar "otro")
+  const reservo = async (canal = cot.canal) => {
+    if (!canal && pidiendoCanal === null) { setPidiendoCanal("otro"); return; }
+    setPidiendoCanal(null);
+    const g = await guardar({ estado: "reservada", ...(canal ? { canal } : {}) });
     if (g) pasarAReservas(g);
   };
 
@@ -258,6 +274,30 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
                   <p className="text-xs text-gray-400">{p.subtitulo} · {p.dias} {p.dias === 1 ? "día" : "días"}{p.noches ? ` · ${p.noches} ${p.noches === 1 ? "noche" : "noches"}` : ""}</p>
                 </button>
               ))}
+            </div>
+          </Seccion>
+
+          <Seccion titulo="Origen de la venta">
+            <label className="block"><span className={etiqueta}>Mensaje inicial del cliente (pégalo y se llenan solos el código y el canal)</span>
+              <textarea className={campo} rows={2} value={cot.mensaje_inicial || ""} onChange={(e) => cambiarMensajeInicial(e.target.value)}
+                placeholder="Hola, vi el video EP-012 y quiero información del plan" /></label>
+            {detectarCodigo(cot.mensaje_inicial) && (
+              <p className="text-[11px] text-lime-300 mt-1">
+                Código detectado: {detectarCodigo(cot.mensaje_inicial)}{piezaElegida?.tema ? ` · ${piezaElegida.tema}` : ""}
+              </p>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              <label className="block"><span className={etiqueta}>Canal</span>
+                <select className={campo} value={cot.canal || ""} onChange={(e) => cambiar({ canal: e.target.value || null })}>
+                  <option value="">Sin canal</option>
+                  {CANALES_VENTA.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                </select></label>
+              <label className="block"><span className={etiqueta}>Código de pieza</span>
+                <input className={campo} value={cot.pieza_codigo || ""} placeholder="EP-012" list="piezas-codigos"
+                  onChange={(e) => cambiar({ pieza_codigo: e.target.value.toUpperCase().trim() || null })} />
+                <datalist id="piezas-codigos">{origenDatos.piezas.map((p) => <option key={p.codigo} value={p.codigo}>{p.tema}</option>)}</datalist></label>
+              <label className="block"><span className={etiqueta}>Campaña (si vino de pauta)</span>
+                <input className={campo} value={cot.campana || ""} placeholder="Navidad 2026" onChange={(e) => cambiar({ campana: e.target.value || null })} /></label>
             </div>
           </Seccion>
 
@@ -389,7 +429,19 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
           <Boton onClick={descargar} icono={Download} ocupado={ocupado === "pdf"} principal>PDF</Boton>
           {cot.estado === "borrador" && <Boton onClick={() => guardar({ estado: "aprobada" })} icono={Check}>Aprobar</Boton>}
           {cot.estado === "aprobada" && <Boton onClick={() => guardar({ estado: "enviada" })} icono={Send}>Ya la envié</Boton>}
-          {["aprobada", "enviada"].includes(cot.estado) && <Boton onClick={reservo} icono={CalendarCheck}>Reservó</Boton>}
+          {["aprobada", "enviada"].includes(cot.estado) && pidiendoCanal === null && <Boton onClick={() => reservo()} icono={CalendarCheck}>Reservó</Boton>}
+          {pidiendoCanal !== null && (
+            <div className="rounded-xl border border-lime-400/40 bg-lime-400/5 p-3 space-y-2">
+              <p className="text-sm text-white">¿Por dónde llegó este cliente?</p>
+              <select className={campo} value={pidiendoCanal} onChange={(e) => setPidiendoCanal(e.target.value)}>
+                {CANALES_VENTA.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+              <div className="flex gap-2">
+                <Boton onClick={() => reservo(pidiendoCanal)} icono={CalendarCheck} principal>Guardar y reservar</Boton>
+                <Boton onClick={() => setPidiendoCanal(null)} icono={X}>Cancelar</Boton>
+              </div>
+            </div>
+          )}
           {cot.estado === "reservada" && !yaEnReservas && <Boton onClick={() => pasarAReservas(cot)} icono={CalendarCheck}>Pasar a Reservas</Boton>}
           <Boton onClick={copiar} icono={Copy}>Texto WhatsApp</Boton>
           {cot.id && !["descartada", "reservada"].includes(cot.estado) && <Boton onClick={() => guardar({ estado: "descartada" })} icono={X}>Descartar</Boton>}

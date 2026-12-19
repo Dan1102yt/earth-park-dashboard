@@ -10,6 +10,7 @@ import { pesos, UNIDADES, CODIGO_GUIA } from "./calculo";
 import ElegirFoto from "./ElegirFoto";
 import { usePrecios } from "../../compartido/contexto/PreciosContext";
 import { valorActual, valorPorDefecto } from "../../configuracion/parametros";
+import { topeDe, TOPE_COSTO_RESERVA } from "../../compartido/utilidades/origenReservas";
 import { cargarProductos, guardarProducto, borrarProducto } from "../tienda/datos";
 
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
@@ -391,6 +392,8 @@ function ReservasYCostos({ usuario, onAviso, onError }) {
   const [config, setConfig] = useState(valorActual("config"));
   const [productos, setProductos] = useState(valorActual("costos_productos"));
   useEffect(() => { setPlanes(valorActual("planes")); setConfig(valorActual("config")); setProductos(valorActual("costos_productos")); }, [version]);
+  const [tope, setTope] = useState(topeDe(filas));
+  useEffect(() => { setTope(topeDe(filas)); }, [filas]);
 
   const base = { planes: valorPorDefecto("planes"), config: valorPorDefecto("config"), productos: valorPorDefecto("costos_productos") };
   const quien = usuario?.nombre || usuario?.username;
@@ -460,6 +463,15 @@ function ReservasYCostos({ usuario, onAviso, onError }) {
           ))}
         </div>
         <Pie clave="config" onGuardar={guardarConfig} />
+      </section>
+
+      <section className="glass-card p-4">
+        <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-1">Pauta: tope de costo por reserva</h2>
+        <p className="text-[11px] text-gray-500 mb-2">En Marketing → Ventas por contenido se marca en rojo la pieza, campaña o canal cuyo costo por reserva pase de este valor.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Num label="Tope por reserva (COP)" value={tope} onChange={(v) => setTope(v ?? 0)} cambiado={tope !== TOPE_COSTO_RESERVA} />
+        </div>
+        <Pie clave="tope_costo_reserva" onGuardar={() => guardar("tope_costo_reserva", Math.max(1, Math.round(tope || 0)), quien)} />
       </section>
 
       <section className="glass-card p-4">

@@ -25,6 +25,8 @@ import {
   Tags,
   Store,
   ClipboardCheck,
+  ListChecks,
+  BarChart3,
 } from "lucide-react";
 
 function InstagramIcon({ className }) {
@@ -83,6 +85,8 @@ const HERRAMIENTAS_MARKETING = [
   { path: "/marketing/editor-video", label: "Editar mis videos", icon: Scissors },
   { path: "/marketing/galeria-web", label: "Fotos web", icon: Images },
   { path: "/marketing/cavipetrol", label: "Cavipetrol", icon: Handshake },
+  { path: "/marketing/tomas", label: "Lista de tomas", icon: ListChecks },
+  { path: "/marketing/ventas", label: "Ventas por contenido", icon: BarChart3 },
 ];
 
 export default function NavBar() {

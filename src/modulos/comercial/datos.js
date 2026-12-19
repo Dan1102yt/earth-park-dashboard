@@ -1,5 +1,6 @@
 // Lectura y escritura de Precios y Cotizaciones en Supabase (tablas de base-de-datos/08).
 import { supabase } from "../../compartido/lib/supabaseClient";
+import { completarOrigen, detectarCodigo } from "../../compartido/utilidades/origenReservas";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
 const BASE = import.meta.env.BASE_URL || "/";
@@ -38,13 +39,68 @@ export async function guardarPlan(plan) {
 export const guardarDescuento = async (d) => revisar(await sb().from("descuentos_cliente").upsert(d).select().single());
 
 export const listarCotizaciones = async () =>
-  revisar(await sb().from("cotizaciones").select("*").order("creado_at", { ascending: false }).limit(200));
+  completarOrigenWhatsApp(revisar(await sb().from("cotizaciones").select("*").order("creado_at", { ascending: false }).limit(200)));
+
+// ── Origen de las reservas (base-de-datos/13_origen_reservas.sql) ──
+const faltaOrigen = (msg) => /column .* does not exist|Could not find the .* column|relation .* does not exist|Could not find the table/i.test(msg || "");
+export const MENSAJE_FALTA_13 = "Faltan las columnas de origen de reservas. Corre base-de-datos/13_origen_reservas.sql en Supabase → SQL Editor.";
+
+/** Piezas del plan con su código EP-xxx (para el informe y para deducir el canal). */
+export async function cargarPiezas() {
+  const { data, error } = await sb().from("contenido_plan")
+    .select("id, codigo, tema, tipo, estado, palabra_clave, tiktok_estado, ig_media_id, fecha_publicacion")
+    .not("codigo", "is", null).order("codigo", { ascending: false }).limit(500);
+  if (error) throw new Error(faltaOrigen(error.message) ? MENSAJE_FALTA_13 : error.message);
+  return data || [];
+}
+
+export async function cargarGastos() {
+  const { data, error } = await sb().from("pauta_gasto").select("*").order("mes", { ascending: false }).order("creado_at", { ascending: false }).limit(500);
+  if (error) throw new Error(faltaOrigen(error.message) ? MENSAJE_FALTA_13 : error.message);
+  return data || [];
+}
+export const guardarGasto = async (g) => revisar(await sb().from("pauta_gasto").insert(g).select().single());
+export const borrarGasto = async (id) => revisar(await sb().from("pauta_gasto").delete().eq("id", id));
+
+/** Cotizaciones creadas en un mes ("2026-12"), en hora de Colombia. */
+export async function cotizacionesDelMes(mes) {
+  const [y, m] = mes.split("-").map(Number);
+  const siguiente = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
+  const { data, error } = await sb().from("cotizaciones").select("*")
+    .gte("creado_at", `${mes}-01T00:00:00-05:00`).lt("creado_at", `${siguiente}-01T00:00:00-05:00`).limit(1000);
+  if (error) throw new Error(error.message);
+  return completarOrigenWhatsApp(data || []);
+}
+
+/**
+ * Cotizaciones que armó el agente de WhatsApp (origen = whatsapp): si el primer mensaje del cliente trae EP-xxx,
+ * llena pieza y canal solos y lo guarda. Si aún no se corrió el SQL 13, las deja como están.
+ */
+export async function completarOrigenWhatsApp(cots = []) {
+  const pendientes = cots.filter((c) => c.origen === "whatsapp" && !(c.pieza_codigo && c.canal) && detectarCodigo(c.mensaje_inicial || c.cliente?.mensaje_inicial));
+  if (!pendientes.length) return cots;
+  try {
+    const [piezas, gastos] = await Promise.all([cargarPiezas(), cargarGastos()]);
+    const cambios = new Map();
+    for (const c of pendientes) {
+      const cambio = completarOrigen(c, { piezas, gastos });
+      if (!Object.keys(cambio).length) continue;
+      const { error } = await sb().from("cotizaciones").update(cambio).eq("id", c.id);
+      if (!error) cambios.set(c.id, cambio);
+    }
+    return cots.map((c) => (cambios.has(c.id) ? { ...c, ...cambios.get(c.id) } : c));
+  } catch {
+    return cots;
+  }
+}
 
 export async function guardarCotizacion(cot) {
   const fila = { ...cot, actualizado_at: new Date().toISOString() };
   if (!fila.id) delete fila.id;
   if (!fila.numero) delete fila.numero;
-  return revisar(await sb().from("cotizaciones").upsert(fila).select().single());
+  const r = await sb().from("cotizaciones").upsert(fila).select().single();
+  if (r.error && faltaOrigen(r.error.message) && /canal|pieza_codigo|campana|mensaje_inicial/.test(r.error.message)) throw new Error(MENSAJE_FALTA_13);
+  return revisar(r);
 }
 
 export async function subirPdf(blob, cot) {

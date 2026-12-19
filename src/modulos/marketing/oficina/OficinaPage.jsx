@@ -2,7 +2,10 @@
 // El Estratega arma el plan semanal → reunión contigo (apruebas / cambias / descartas) → producción → publicación.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Clapperboard, Video, Scissors, Images, Handshake, Loader2, Sparkles, Users, AlertCircle, Film, LayoutGrid, Play, RefreshCw, Palette, FileSearch, Send, CalendarClock, ExternalLink, Instagram } from "lucide-react";
+import { Clapperboard, Video, Scissors, Images, Handshake, Loader2, Sparkles, Users, AlertCircle, Film, LayoutGrid, Play, RefreshCw, Palette, FileSearch, Send, CalendarClock, ExternalLink, Instagram, MessageCircle, Camera, BarChart3, ListChecks } from "lucide-react";
+import { cargarEmpresa } from "../../comercial/datos";
+import { completarEmpresa } from "../../comercial/empresa";
+import { enlaceWhatsApp } from "../../../compartido/utilidades/origenReservas";
 import { W, H, ESCALA, AGENTES, dibujarOficina, posicionAgente, POS_SILLA_OSCAR } from "./mapaOficina";
 import { usePlan, lunesDe, lunesSiguiente, ESTADOS } from "./usePlan";
 import { pedirPlanSemana, fechaColombia, fechaBonita } from "./planPrompt";
@@ -29,6 +32,8 @@ const HERRAMIENTAS = [
   ["/marketing/editor-video", Scissors, "Editar mis videos", "Sube tu video y edítalo"],
   ["/marketing/galeria-web", Images, "Fotos web", "Qué sale en la página"],
   ["/marketing/cavipetrol", Handshake, "Cavipetrol", "Piezas CaviAliados (lunes)"],
+  ["/marketing/tomas", ListChecks, "Lista de tomas", "Qué grabar en cada salida"],
+  ["/marketing/ventas", BarChart3, "Ventas por contenido", "Costo por reserva de cada pieza"],
 ];
 const DUR_CAMINATA = 3.5; // segundos para ir del escritorio a la mesa
 
@@ -225,6 +230,16 @@ export default function OficinaPage() {
   };
   const copiarTexto = async (f) => {
     try { await navigator.clipboard.writeText(f.caption || f.tema || ""); setCopiado(f.id); setTimeout(() => setCopiado(null), 2000); } catch { /* sin portapapeles */ }
+  };
+
+  /* ─── Enlace de WhatsApp con el código de la pieza (número de Precios → Empresa) ─── */
+  const [whatsapp, setWhatsapp] = useState("");
+  useEffect(() => { cargarEmpresa().then((d) => setWhatsapp(completarEmpresa(d || {}).contacto.whatsapp || "")).catch(() => {}); }, []);
+  const [copiadoWa, setCopiadoWa] = useState(null);
+  const copiarWhatsApp = async (f) => {
+    const url = enlaceWhatsApp(whatsapp, f.codigo);
+    if (!url) return;
+    try { await navigator.clipboard.writeText(url); setCopiadoWa(f.id); setTimeout(() => setCopiadoWa(null), 2000); } catch { window.prompt("Copia el enlace:", url); }
   };
 
   /* ─── Juego: nivel, monedas, ruta y misión ─── */
@@ -518,7 +533,10 @@ export default function OficinaPage() {
                   <div key={f.id} className="py-2 flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
                     <Icono className={`w-4 h-4 flex-shrink-0 ${f.tipo === "reel" ? "text-fuchsia-300" : "text-sky-300"}`} />
                     <div className="flex-1 min-w-0 basis-[calc(100%-2rem)] sm:basis-auto">
-                      <p className="text-sm text-white truncate">{f.tema}</p>
+                      <p className="text-sm text-white truncate">
+                        {f.codigo && <span className="text-[10px] font-mono font-semibold text-lime-300 border border-lime-500/40 rounded px-1 mr-1.5 align-middle">{f.codigo}</span>}
+                        {f.tema}
+                      </p>
                       <p className="text-[11px] text-gray-500">{fechaBonita(f.fecha_publicacion)}</p>
                       {f.error && <p className="text-[11px] text-red-300">⚠ {f.error}</p>}
                     </div>
@@ -560,6 +578,17 @@ export default function OficinaPage() {
                       <button onClick={() => producir(f)} className="flex items-center gap-1 text-[11px] font-semibold text-emerald-950 bg-lime-300 px-2 py-1 rounded-lg">
                         <Play className="w-3 h-3" /> {f.estado === "aprobada" ? "Producir" : "Abrir"}
                       </button>
+                    )}
+                    {f.codigo && whatsapp && (
+                      <button onClick={() => copiarWhatsApp(f)} title={`Enlace de WhatsApp con el mensaje "Hola, vi el video ${f.codigo}…" para pauta o historias`}
+                        className="flex items-center gap-1 text-[11px] text-emerald-200 border border-emerald-400/40 px-2 py-1 rounded-lg">
+                        <MessageCircle className="w-3 h-3" /> {copiadoWa === f.id ? "Enlace copiado" : "Copiar enlace de WhatsApp"}
+                      </button>
+                    )}
+                    {f.tipo === "reel" && ["aprobada", "en_produccion"].includes(f.estado) && (
+                      <Link to={`/marketing/tomas?plan=${f.id}`} className="flex items-center gap-1 text-[11px] text-sky-200 border border-sky-400/40 px-2 py-1 rounded-lg">
+                        <Camera className="w-3 h-3" /> Tomas{f.propuesta?.tomas?.length ? ` ${f.propuesta.tomas.filter((t) => t.grabada).length}/${f.propuesta.tomas.length}` : ""}
+                      </Link>
                     )}
                     {["aprobada", "en_produccion", "lista"].includes(f.estado) && (
                       <button onClick={() => actualizarFila(f.id, { estado: "publicada", error: null })} title="Si ya la subiste a Instagram por otro lado"
