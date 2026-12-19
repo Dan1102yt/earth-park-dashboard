@@ -30,6 +30,7 @@ Los agentes aparecen en `src/modulos/marketing/oficina/` (personajes en `mapaOfi
 ## Reglas de Mateo
 
 - Cuando arma un guion de video con tomas reales, entrega también la **lista de tomas** (ver "Grabación" en `estructura-video.md`). Se revisa y se marca en Marketing → Lista de tomas antes de salir a grabar.
+- Si el video sale de Video con guion y no estaba en el plan, la pieza se crea "Por aprobar" (con su código EP): Oscar la aprueba en la Oficina antes de grabar.
 
 ## El juego
 

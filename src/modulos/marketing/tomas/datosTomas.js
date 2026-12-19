@@ -35,10 +35,10 @@ export async function actualizarPropuesta(id, parche) {
 
 export const guardarTomasEnPlan = (id, tomas) => actualizarPropuesta(id, { tomas: normalizarTomas(tomas) });
 
-/** Pieza nueva (en producción) para un video propio que todavía no estaba en el plan. Recibe su código EP-xxx. */
+/** Pieza nueva para un video propio que todavía no estaba en el plan: queda "Por aprobar" en la Oficina. Recibe su código EP-xxx. */
 export async function crearPiezaConTomas({ tema, tomas }) {
   const { data, error } = await sb().from("contenido_plan").insert({
-    semana: lunesDe(), tipo: "reel", tema: (tema || "Video con guion").slice(0, 200), estado: "en_produccion",
+    semana: lunesDe(), tipo: "reel", tema: (tema || "Video con guion").slice(0, 200), estado: "propuesta",
     propuesta: { origen: "video_con_guion", tomas: normalizarTomas(tomas) },
   }).select().single();
   if (error) throw new Error(error.message);

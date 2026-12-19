@@ -65,7 +65,15 @@ export default function GuionPropioPage() {
   const abrirTomas = async () => {
     try {
       let id = planId;
-      if (!id) { id = (await crearPiezaConTomas({ tema: proyecto.titulo, tomas: proyecto.tomas })).id; setPlanId(id); }
+      if (!id) {
+        if (!window.confirm("Este video no está en el plan. Se crea la pieza con su código EP y queda \"Por aprobar\" en la Oficina hasta que la apruebes. ¿Seguimos?")) return;
+        id = (await crearPiezaConTomas({ tema: proyecto.titulo, tomas: proyecto.tomas })).id;
+        setPlanId(id);
+        // Queda guardado en el proyecto para no crear otra pieza la próxima vez que se abra
+        const p = { ...proyecto, plan_id: id };
+        setProyecto(p);
+        await guardarProyecto(p, true);
+      }
       navigate(`/marketing/tomas?plan=${id}`);
     } catch (e) { setError(`No se pudo abrir la lista de tomas: ${e.message}`); }
   };
@@ -218,14 +226,15 @@ export default function GuionPropioPage() {
     setOcupado("");
   };
 
-  const guardarProyecto = async (p = proyecto, silencioso = false) => {
+  const guardarProyecto = async (p0 = proyecto, silencioso = false) => {
+    const p = planId && !p0.plan_id ? { ...p0, plan_id: planId } : p0; // pieza del plan ligada a este video
     if (filaId) await actualizar(filaId, p);
     else { const fila = await guardar(MODO, p.titulo, p); if (fila) setFilaId(fila.id); }
     if (!silencioso) { setAviso("Guardado"); setTimeout(() => setAviso(""), 2000); }
   };
 
-  const abrir = (fila) => { detener(); setProyecto(structuredClone(fila.resultado)); setFilaId(fila.id); setT(0); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const nuevoDesde = (plantilla) => { detener(); setProyecto(structuredClone(plantilla)); setFilaId(null); setT(0); };
+  const abrir = (fila) => { detener(); setProyecto(structuredClone(fila.resultado)); setFilaId(fila.id); setPlanId(fila.resultado?.plan_id || params.get("plan") || null); setT(0); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const nuevoDesde = (plantilla) => { detener(); setProyecto(structuredClone(plantilla)); setFilaId(null); setPlanId(params.get("plan") || null); setT(0); };
 
   const ordenarConIA = async (texto) => {
     setOcupado("ia");
@@ -331,7 +340,7 @@ export default function GuionPropioPage() {
               {proyecto.musica_sugerida && <p className="text-xs text-gray-400 self-end"><Music className="w-3.5 h-3.5 inline mr-1" />Música sugerida: {proyecto.musica_sugerida}</p>}
               {proyecto.tomas?.length > 0 && (
                 <button onClick={abrirTomas} className="text-xs text-lime-300 border border-lime-500/40 rounded-lg px-2 py-1 self-end"
-                  title={planId ? "Abrir la lista de tomas de esta pieza" : "Crea la pieza en el plan (con su código EP) y abre la lista de tomas"}>
+                  title={planId ? "Abrir la lista de tomas de esta pieza" : "Crea la pieza en el plan (con su código EP, por aprobar) y abre la lista de tomas"}>
                   🎬 Lista de tomas ({proyecto.tomas.length})
                 </button>
               )}

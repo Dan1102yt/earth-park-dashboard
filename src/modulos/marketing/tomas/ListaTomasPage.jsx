@@ -89,6 +89,11 @@ export default function ListaTomasPage() {
                   </div>
                   {tomas.length > 0 && <span className="text-sm font-semibold text-lime-300 whitespace-nowrap">{grabadas}/{tomas.length}</span>}
                 </div>
+                {pieza.estado === "propuesta" && (
+                  <p className="text-xs text-amber-300 rounded-lg border border-amber-400/40 bg-amber-400/5 px-3 py-2">
+                    {pieza.codigo ? `${pieza.codigo} · ` : ""}Por aprobar. Apruébala en la Oficina antes de salir a grabar.
+                  </p>
+                )}
                 {tomas.length > 0 && (
                   <div className="h-2 rounded-full bg-gray-800 overflow-hidden"><div className="h-full bg-lime-400 rounded-full transition-all" style={{ width: `${(grabadas / tomas.length) * 100}%` }} /></div>
                 )}
