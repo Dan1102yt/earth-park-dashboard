@@ -1,6 +1,7 @@
 // Lu (community manager): preparar archivos para Instagram y hablar con el Worker que publica.
 import { supabase } from "../../../compartido/lib/supabaseClient";
 import { marcarPlan, lunesDe } from "./usePlan";
+import { asegurarCierre, PALABRA_CLAVE } from "../../../compartido/utilidades/origenReservas";
 
 const LIMITE_MB = 50; // máximo por archivo en Supabase (plan gratis)
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
@@ -68,8 +69,10 @@ export async function enviarALu(planId, { tipo, archivos, caption, tema, fecha =
   }
   const urls = [];
   for (const a of archivos) urls.push(await subir(a, tipo === "reel" ? "mp4" : "jpg"));
+  // Regla de Lu (cerebro/agentes.md): el caption termina con "Comenta <palabra_clave> y te mando precios y fechas libres."
+  const { data: pieza } = await supabase.from("contenido_plan").select("palabra_clave").eq("id", id).maybeSingle();
   await marcarPlan(id, {
-    estado: fecha ? "programada" : "lista", media_urls: urls, caption: caption || "", error: null, ig_contenedor: null,
+    estado: fecha ? "programada" : "lista", media_urls: urls, caption: asegurarCierre(caption, pieza?.palabra_clave || PALABRA_CLAVE), error: null, ig_contenedor: null,
     ...(fecha ? { fecha_publicacion: fecha } : {}),
   });
   return id;

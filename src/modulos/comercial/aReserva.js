@@ -54,6 +54,10 @@ export function reservaDesdeCotizacion(cot, plan) {
     // El valor y el costo vienen de la cotización (precio del momento), no del plan genérico
     precio_total_manual: total,
     costo_operativo_estimado: Math.round(t.costo || 0),
+    // De dónde vino la venta (para medir el costo por reserva de cada pieza y campaña)
+    canal: cot.canal || null,
+    pieza_codigo: cot.pieza_codigo || null,
+    campana: cot.campana || null,
     notas: `Desde cotización N° ${cot.numero}${cot.cliente?.telefono ? ` · Tel. ${cot.cliente.telefono}` : ""}`,
     created_at: new Date().toISOString(),
   };

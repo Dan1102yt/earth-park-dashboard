@@ -20,6 +20,11 @@ describe("reservaDesdeCotizacion", () => {
   it("el id es estable", () => {
     expect(idReservaDeCotizacion(cot)).toBe("COT70_20261212");
   });
+  it("copia canal, código de pieza y campaña", () => {
+    const r = reservaDesdeCotizacion({ ...cot, canal: "pauta_meta", pieza_codigo: "EP-012", campana: "Navidad" }, { id: "pasadia", noches: 0 });
+    expect(r).toMatchObject({ canal: "pauta_meta", pieza_codigo: "EP-012", campana: "Navidad" });
+    expect(reservaDesdeCotizacion(cot, null)).toMatchObject({ canal: null, pieza_codigo: null, campana: null });
+  });
   it("exige fecha", () => {
     expect(() => reservaDesdeCotizacion({ ...cot, llegada: "" }, null)).toThrow();
   });

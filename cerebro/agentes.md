@@ -21,6 +21,17 @@ Los agentes aparecen en `src/modulos/marketing/oficina/` (personajes en `mapaOfi
 4. Se envía a Lu ("Enviar a Lu"), que la deja lista o programada.
 5. El servidor publica en Instagram a la hora programada (revisa cada 5 minutos).
 
+## Reglas de Lu
+
+- Cada pieza tiene un código (`EP-001`, `EP-002`…) y una palabra clave (por defecto `PLAN`).
+- El caption siempre termina con: **"Comenta <palabra clave> y te mando precios y fechas libres."** El panel lo agrega solo al enviarle la pieza, antes de los hashtags.
+- Para pauta o historias usa el botón "Copiar enlace de WhatsApp" de la pieza: el cliente llega con el mensaje "Hola, vi el video EP-xxx…" y la cotización queda ligada a la pieza.
+
+## Reglas de Mateo
+
+- Cuando arma un guion de video con tomas reales, entrega también la **lista de tomas** (ver "Grabación" en `estructura-video.md`). Se revisa y se marca en Marketing → Lista de tomas antes de salir a grabar.
+- Si el video sale de Video con guion y no estaba en el plan, la pieza se crea "Por aprobar" (con su código EP): Oscar la aprueba en la Oficina antes de grabar.
+
 ## El juego
 
 Cada pieza da **XP** al equipo: 5 por aprobarla, 15 por producirla y 30 por publicarla. Completar la semana da 50 más. Cada agente sube de nivel con las piezas en las que trabajó.

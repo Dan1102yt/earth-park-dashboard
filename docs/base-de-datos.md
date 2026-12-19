@@ -16,9 +16,10 @@ Los archivos de `base-de-datos/` están numerados en el orden en que se crearon.
 | `10_bucket_imagenes_pdf.sql` | (bucket videos) | Permite imágenes y PDF en el bucket |
 | `11_tienda.sql` | tienda_productos, tienda_ventas | Caja de la tienda de souvenirs |
 | `12_reservas_y_parametros.sql` | reservas_dash, egresos_dash, parametros | Reservas y egresos en la nube, y los precios y costos editables (Precios → Reservas y costos) |
+| `13_origen_reservas.sql` | pauta_gasto (+ columnas en contenido_plan y cotizaciones) | Código EP-xxx de cada pieza, canal/pieza/campaña de cada cotización, gasto de pauta y tope de costo por reserva (Marketing → Ventas por contenido) |
 
 **Almacenamiento:** el bucket `videos` (público) guarda los videos y fotos que se envían a Lu, y los logos, fotos y PDF de las cotizaciones (acepta MP4, MOV, JPG, PNG, WEBP y PDF desde `base-de-datos/10`). El plan gratis permite archivos de máximo 50 MB y 1 GB en total.
 
-Una tabla nueva va en un archivo nuevo con el siguiente número: `13_...sql`.
+Una tabla nueva va en un archivo nuevo con el siguiente número: `14_...sql`.
 
 **Reservas y precios en la nube:** las reservas y los egresos ya no viven en el navegador: se guardan en Supabase (`12`) y se ven igual desde cualquier equipo. El navegador solo guarda una copia por si no hay internet. Los archivos `config.js`, `planesConfig.js` y `costosConfig.js` quedan como valores por defecto; lo que se cambie en Precios → Reservas y costos se guarda en la tabla `parametros` y gana sobre ellos.
