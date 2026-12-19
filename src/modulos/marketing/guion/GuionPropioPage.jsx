@@ -1,6 +1,6 @@
 // Video con guion propio: pegas un guion (tiempos, locución, texto en pantalla), eliges fotos reales
 // para cada escena, se genera la voz, se agrega música y se descarga en 9:16 y 16:9.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Play, Pause, Mic, Music, Download, Plus, Trash2, Wand2, Save, FileText, X, ImagePlus, Loader2, Film, Scissors } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -13,7 +13,7 @@ import ElegirFoto from "../../comercial/ElegirFoto";
 import ExploradorDrive from "../comun/ExploradorDrive";
 import { urlFoto, cargarEmpresa } from "../../comercial/datos";
 import { completarEmpresa } from "../../comercial/empresa";
-import { armarLinea, vozVigente, aReloj, aSegundos, normalizarMedio, tiempoEnClip, tiempoPorMedio, revisarTramo, VELOCIDAD_MIN } from "./linea";
+import { armarLinea, vozVigente, aReloj, aSegundos, normalizarMedio, tiempoEnClip, tiempoPorMedio, revisarTramo, VELOCIDAD_MIN, insertarEscena } from "./linea";
 import { subirVideo, cargarVideo, prepararVideos, planosVisibles, urlVideo } from "./medios";
 import { dibujarFrameGuion, FORMATOS, POSICIONES, BANNER_INICIAL, textoBanner } from "./motorGuion";
 import { mezclar, leerMusica } from "./audio";
@@ -179,14 +179,10 @@ export default function GuionPropioPage() {
   const cambiarEscena = (i, parche) => setProyecto((p) => ({ ...p, escenas: p.escenas.map((e, j) => (j === i ? { ...e, ...parche } : e)) }));
   const quitarFoto = (i, k) => cambiarEscena(i, { fotos: proyecto.escenas[i].fotos.filter((_, z) => z !== k) });
   const agregarEscena = () => setProyecto((p) => {
-    const escenas = [...p.escenas];
-    const ultima = escenas[escenas.length - 1];
-    const pos = ultima?.cierre ? escenas.length - 1 : escenas.length;
-    const antes = escenas[pos - 1];
-    const desde = antes ? antes.hasta : "00:00";
-    escenas.splice(pos, 0, { desde, hasta: aReloj(aSegundos(desde) + 6), toma: "", locucion: "", texto: "", fotos: [] });
-    return { ...p, escenas };
+    const ultima = p.escenas[p.escenas.length - 1];
+    return { ...p, escenas: insertarEscena(p.escenas, ultima?.cierre ? p.escenas.length - 1 : p.escenas.length) };
   });
+  const agregarEscenaEn = (pos) => setProyecto((p) => ({ ...p, escenas: insertarEscena(p.escenas, pos) }));
   const borrarEscena = (i) => setProyecto((p) => ({ ...p, escenas: p.escenas.filter((_, j) => j !== i) }));
 
   const generarVoces = async () => {
@@ -325,7 +321,18 @@ export default function GuionPropioPage() {
             const lin = linea.escenas[i];
             const alargada = lin && lin.duracion > aSegundos(e.hasta) - aSegundos(e.desde) + 0.05;
             return (
-              <div key={i} className="glass-card p-4">
+              <Fragment key={i}>
+              {i > 0 && (
+                <div className="flex items-center gap-2 -my-1.5">
+                  <span className="flex-1 border-t border-dashed border-emerald-900/70" />
+                  <button onClick={() => agregarEscenaEn(i)} className="flex items-center gap-1 text-xs text-emerald-300 hover:text-lime-300 px-2.5 py-1 rounded-full border border-emerald-800/70 bg-black/20"
+                    title={`Insertar una escena entre la ${i} y la ${i + 1}`}>
+                    <Plus className="w-3.5 h-3.5" /> Insertar escena aquí
+                  </button>
+                  <span className="flex-1 border-t border-dashed border-emerald-900/70" />
+                </div>
+              )}
+              <div className="glass-card p-4">
                 <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <span className="text-sm font-bold text-lime-300">{e.cierre ? "Cierre" : `Escena ${i + 1}`}</span>
                   <input className={`${campo} !w-20 !py-1 text-center`} value={e.desde} onChange={(x) => cambiarEscena(i, { desde: x.target.value })} aria-label="Desde" />
@@ -390,6 +397,7 @@ export default function GuionPropioPage() {
                   )}
                 </div>
               </div>
+              </Fragment>
             );
           })}
           <button onClick={agregarEscena} className="btn-secondary !py-2 text-sm flex items-center gap-2"><Plus className="w-4 h-4" /> Agregar escena</button>

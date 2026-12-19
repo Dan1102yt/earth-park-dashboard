@@ -8,7 +8,8 @@ import { X, Film, Images } from "lucide-react";
 import ExploradorDrive from "../comun/ExploradorDrive";
 
 export default function SelectorImagen({ escenas, indice, categoriaSugerida, onElegirEscena, onElegirFoto, onCerrar }) {
-  const [pestana, setPestana] = useState("video");
+  const [pestana, setPestanaEstado] = useState(() => { try { return localStorage.getItem("ep_selector_imagen_pestana") || "video"; } catch { return "video"; } });
+  const setPestana = (p) => { setPestanaEstado(p); try { localStorage.setItem("ep_selector_imagen_pestana", p); } catch { /* sin almacenamiento */ } };
 
   const delVideo = escenas
     .map((e, j) => ({ j, v: e.visual || {} }))

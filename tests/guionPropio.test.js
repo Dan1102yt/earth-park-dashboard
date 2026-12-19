@@ -84,8 +84,44 @@ describe("posición de textos", () => {
     expect(a - 76).toBeGreaterThan(250);   // no lo tapa el nombre de la cuenta
     expect(b).toBeLessThan(1920 - 340);    // no lo tapan los botones
   });
+  it("arriba y abajo quedan cerca de los bordes, no casi centrados", () => {
+    expect(yTexto({ ...V, pos: "arriba" })).toBeLessThan(1920 * 0.2);
+    expect(yTexto({ ...V, pos: "abajo" })).toBeGreaterThan(1920 * 0.75);
+    expect(yTexto({ W: 1920, H: 1080, tam: 66, pos: "arriba" })).toBeLessThan(1080 * 0.2);
+    expect(yTexto({ W: 1920, H: 1080, tam: 66, pos: "abajo" })).toBeGreaterThan(1080 * 0.75);
+  });
+  it("con varias líneas abajo, la última sigue en el mismo sitio", () => {
+    const una = yTexto({ ...V, pos: "abajo", lineas: 1 });
+    const tres = yTexto({ ...V, pos: "abajo", lineas: 3 });
+    expect(tres + 2 * 76 * 1.12).toBeCloseTo(una);
+  });
+  it("si los subtítulos van abajo, el texto de abajo sube y no se monta", () => {
+    const conSubs = yTexto({ ...V, pos: "abajo", posSubs: "abajo", conSubs: true });
+    expect(conSubs).toBeLessThan(yTexto({ ...V, pos: "abajo" }));
+    expect(conSubs + 20).toBeLessThan(ySubtitulos({ W: 1080, H: 1920, posSubs: "abajo" }) - 46 - 6); // descendentes vs. caja del subtítulo
+  });
   it("si los subtítulos van arriba, el texto de arriba baja", () => {
     expect(yTexto({ ...V, pos: "arriba", posSubs: "arriba", conSubs: true })).toBeGreaterThan(yTexto({ ...V, pos: "arriba" }));
     expect(ySubtitulos({ W: 1080, H: 1920, posSubs: "arriba" })).toBeLessThan(ySubtitulos({ W: 1080, H: 1920, posSubs: "abajo" }));
+  });
+});
+
+import { insertarEscena } from "../src/modulos/marketing/guion/linea";
+
+describe("insertar escena entre escenas", () => {
+  const base = [
+    { desde: "00:00", hasta: "00:05", texto: "a" },
+    { desde: "00:05", hasta: "00:12", texto: "b" },
+  ];
+  it("queda en medio, arranca donde terminaba la anterior y corre las siguientes", () => {
+    const r = insertarEscena(base, 1);
+    expect(r.map((e) => e.texto)).toEqual(["a", "", "b"]);
+    expect(r[1]).toMatchObject({ desde: "00:05", hasta: "00:11" });
+    expect(r[2]).toMatchObject({ desde: "00:11", hasta: "00:18" });
+    expect(base[1].desde).toBe("00:05"); // no cambia el original
+  });
+  it("también al inicio y al final", () => {
+    expect(insertarEscena(base, 0).map((e) => e.texto)).toEqual(["", "a", "b"]);
+    expect(insertarEscena(base, 2)[2]).toMatchObject({ desde: "00:12", hasta: "00:18" });
   });
 });

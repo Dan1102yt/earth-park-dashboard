@@ -109,3 +109,16 @@ export function gruposDePalabras(palabras = [], max = 6) {
   if (actual.length) grupos.push(actual);
   return grupos.map((g) => ({ texto: g.map((p) => p.w).join(" "), ini: g[0].ini, fin: g[g.length - 1].fin }));
 }
+
+/**
+ * Inserta una escena vacía en la posición `pos` (0 = antes de la primera).
+ * Empieza donde terminaba la anterior y las siguientes se corren `dur` segundos para que los tiempos sigan en orden.
+ */
+export function insertarEscena(escenas, pos, dur = 6) {
+  const p = Math.max(0, Math.min(pos, escenas.length));
+  const antes = escenas[p - 1];
+  const desde = antes ? aSegundos(antes.hasta) : escenas[0] ? aSegundos(escenas[0].desde) : 0;
+  const nueva = { desde: aReloj(desde), hasta: aReloj(desde + dur), toma: "", locucion: "", texto: "", fotos: [] };
+  const correr = (e) => ({ ...e, desde: aReloj(aSegundos(e.desde) + dur), hasta: aReloj(aSegundos(e.hasta) + dur) });
+  return [...escenas.slice(0, p), nueva, ...escenas.slice(p).map(correr)];
+}
