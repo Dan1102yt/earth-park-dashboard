@@ -158,7 +158,7 @@ export default function HospedajePage() {
           className="w-full max-w-md mx-auto block mt-4 accent-lime-500" aria-label="Personas" />
         <div className="flex justify-between text-xs text-gray-500 mt-1 max-w-md mx-auto"><span>1</span><span>{capacidad} (capacidad)</span><span>{maximo}</span></div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
           <MetricCard label="Capacidad" value={capacidad} sub="suma de las habitaciones" icon={Building2} colorVariant="sky" />
           <MetricCard label="Personas adentro" value={hospedaje.personas_internas} sub={`de ${capacidad}`} icon={Users} colorVariant="earth" />
           <MetricCard label="Personas afuera" value={hospedaje.personas_externas} sub={hospedaje.personas_externas ? "hospedaje externo" : "todas cubiertas"} icon={UserX} colorVariant={hospedaje.personas_externas ? "danger" : "earth"} />

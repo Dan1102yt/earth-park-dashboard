@@ -1208,8 +1208,8 @@ export default function FinancieroPage() {
                   onClick={() => { setPeriodoReporte(tab.key); if (tab.key !== 'mes') setMesReporte(''); }}
                   className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
                     periodoReporte === tab.key
-                      ? 'bg-green-600 text-white'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      ? 'bg-green-600 text-blanco'
+                      : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
                   }`}
                 >
                   {tab.label}
