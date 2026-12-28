@@ -232,25 +232,25 @@ export default function InversionesPanel() {
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" strokeOpacity={0.5} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--gray-700))" strokeOpacity={0.5} />
               <XAxis
                 dataKey="mes"
-                tick={{ fill: '#9ca3af', fontSize: 11 }}
-                axisLine={{ stroke: '#4b5563' }}
-                tickLine={{ stroke: '#4b5563' }}
+                tick={{ fill: 'rgb(var(--gray-400))', fontSize: 11 }}
+                axisLine={{ stroke: 'rgb(var(--gray-600))' }}
+                tickLine={{ stroke: 'rgb(var(--gray-600))' }}
               />
               <YAxis
-                tick={{ fill: '#9ca3af', fontSize: 11 }}
-                axisLine={{ stroke: '#4b5563' }}
-                tickLine={{ stroke: '#4b5563' }}
+                tick={{ fill: 'rgb(var(--gray-400))', fontSize: 11 }}
+                axisLine={{ stroke: 'rgb(var(--gray-600))' }}
+                tickLine={{ stroke: 'rgb(var(--gray-600))' }}
                 tickFormatter={(v) => `${(v / 1_000_000).toFixed(1)}M`}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: 'rgba(17, 24, 39, 0.95)',
-                  border: '1px solid #374151',
+                  backgroundColor: 'rgb(var(--gray-900) / 0.95)',
+                  border: '1px solid rgb(var(--gray-700))',
                   borderRadius: '12px',
-                  color: '#e5e7eb',
+                  color: 'rgb(var(--gray-200))',
                 }}
                 formatter={(v) => formatCOP(v)}
               />
@@ -278,7 +278,7 @@ export default function InversionesPanel() {
             </select>
             <button
               onClick={() => setShowForm(true)}
-              className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-blanco text-sm font-medium px-3 py-1.5 rounded-lg transition-colors"
             >
               <Plus className="w-4 h-4" />
               Agregar
@@ -404,7 +404,7 @@ export default function InversionesPanel() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                  className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-blanco text-sm font-medium px-4 py-2 rounded-lg transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                   Guardar

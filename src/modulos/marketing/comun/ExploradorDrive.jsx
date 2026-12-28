@@ -44,7 +44,7 @@ function MiniaturaVideo({ video, onClick }) {
         ? <img src={video.urlMiniatura} alt={video.nombre} loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover" onError={() => setFalla(true)} />
         : <span className="absolute inset-0 flex items-center justify-center p-2 text-[10px] text-gray-300 text-center break-all">{video.nombre}</span>}
       <span className="absolute inset-0 flex items-center justify-center"><span className="w-8 h-8 rounded-full bg-black/55 flex items-center justify-center"><Play className="w-4 h-4 text-white" /></span></span>
-      <span className="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] text-white px-1.5 py-0.5 flex justify-between"><span>{min}</span><span>{video.mb ? `${video.mb} MB` : ""}</span></span>
+      <span className="absolute bottom-0 inset-x-0 bg-negro/70 text-[10px] text-blanco px-1.5 py-0.5 flex justify-between"><span>{min}</span><span>{video.mb ? `${video.mb} MB` : ""}</span></span>
     </button>
   );
 }

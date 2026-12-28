@@ -36,7 +36,7 @@ export default function SubirALu({ nombreLu = "Lu", onListo, onCerrar }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center sm:p-6" onClick={onCerrar}>
       <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-3"
-        style={{ background: "#0b1f0b", border: "1px solid rgba(236,72,153,0.4)" }} onClick={(e) => e.stopPropagation()}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgba(236,72,153,0.4)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <p className="text-sm font-bold text-white">Entregarle a {nombreLu} para publicar</p>
           <button onClick={onCerrar} className="text-gray-400"><X className="w-5 h-5" /></button>

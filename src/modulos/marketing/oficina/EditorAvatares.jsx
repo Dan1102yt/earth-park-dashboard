@@ -81,7 +81,7 @@ export default function EditorAvatares({ cfg, onGuardar, onCerrar }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-stretch sm:items-center justify-center sm:p-6">
       <div className="w-full sm:max-w-2xl sm:max-h-[92vh] flex flex-col sm:rounded-2xl overflow-hidden"
-        style={{ background: "#071407", border: "1px solid rgba(77,142,30,0.35)" }}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgb(var(--verde-borde) / 0.35)" }}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-emerald-900/50 safe-area-top">
           <p className="text-sm font-bold text-white">Diseña a tu equipo</p>
           <button onClick={onCerrar} className="text-gray-400 p-1"><X className="w-5 h-5" /></button>

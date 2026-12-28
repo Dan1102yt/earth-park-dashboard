@@ -35,7 +35,7 @@ function AppContent() {
     return (
       <div
         className="min-h-screen flex items-center justify-center"
-        style={{ background: "#071a07" }}
+        style={{ background: "rgb(var(--fondo))" }}
       >
         <span className="text-green-400 text-lg">Cargando...</span>
       </div>

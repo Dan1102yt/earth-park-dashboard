@@ -210,7 +210,7 @@ export function ReservasProvider({ children }) {
   }, [state, nube.cargando]);
 
   if (nube.cargando) {
-    return <div className="min-h-screen flex items-center justify-center" style={{ background: "#071a07" }}><span className="text-green-400 text-lg">Cargando reservas…</span></div>;
+    return <div className="min-h-screen flex items-center justify-center" style={{ background: "rgb(var(--fondo))" }}><span className="text-green-400 text-lg">Cargando reservas…</span></div>;
   }
   return <ReservasContext.Provider value={{ state, dispatch, nube }}>{children}</ReservasContext.Provider>;
 }

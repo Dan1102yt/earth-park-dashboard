@@ -279,7 +279,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
   const Miniatura = ({ refFoto, etiqueta: et, onClick }) => (
     <button onClick={onClick} className="relative rounded-xl overflow-hidden border border-emerald-900/60 aspect-[4/3] bg-black/30 group">
       {refFoto ? <img src={urlFoto(refFoto)} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-gray-500 m-auto" />}
-      <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[11px] text-white py-1 px-2 text-left">{et} · cambiar</span>
+      <span className="absolute bottom-0 inset-x-0 bg-negro/60 text-[11px] text-blanco py-1 px-2 text-left">{et} · cambiar</span>
     </button>
   );
 

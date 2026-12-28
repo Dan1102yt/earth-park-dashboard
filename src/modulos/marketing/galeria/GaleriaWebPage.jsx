@@ -32,7 +32,7 @@ function FotoCard({ foto, aprobada, procesando, onToggle }) {
       className="relative rounded-xl p-1.5 transition-all"
       style={{
         border: aprobada ? "2px solid rgb(52,211,153)" : "1px solid rgba(77,142,30,0.18)",
-        background: "rgba(10,22,6,0.6)",
+        background: "var(--tarjeta)",
       }}
     >
       <Miniatura foto={foto} />
@@ -122,7 +122,7 @@ export default function GaleriaWebPage() {
   return (
     <div
       className="pt-16 pb-24 lg:pt-8 lg:pb-8 min-h-screen px-4 lg:px-8"
-      style={{ background: "linear-gradient(135deg, #050d03 0%, #091806 50%, #060f04 100%)" }}
+      style={{ background: "var(--fondo-degradado)" }}
     >
       <div className="max-w-6xl mx-auto space-y-6">
 

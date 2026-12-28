@@ -142,7 +142,7 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
   ];
 
   return (
-    <div ref={ref} className="cz">
+    <div ref={ref} className="cz tema-fijo">
       <style>{CSS}</style>
 
       <div className="cz-p" data-hoja>

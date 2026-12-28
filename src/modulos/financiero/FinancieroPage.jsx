@@ -377,21 +377,21 @@ function GraficoIngresos({ reservas }) {
       <div className="h-72 sm:h-80">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#374151" strokeOpacity={0.5} />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--gray-700))" strokeOpacity={0.5} />
             <XAxis
               dataKey="name"
-              tick={{ fill: '#9ca3af', fontSize: 10 }}
-              axisLine={{ stroke: '#4b5563' }}
-              tickLine={{ stroke: '#4b5563' }}
+              tick={{ fill: 'rgb(var(--gray-400))', fontSize: 10 }}
+              axisLine={{ stroke: 'rgb(var(--gray-600))' }}
+              tickLine={{ stroke: 'rgb(var(--gray-600))' }}
               interval={0}
               angle={data.length > 6 ? -35 : 0}
               textAnchor={data.length > 6 ? 'end' : 'middle'}
               height={data.length > 6 ? 60 : 30}
             />
             <YAxis
-              tick={{ fill: '#9ca3af', fontSize: 10 }}
-              axisLine={{ stroke: '#4b5563' }}
-              tickLine={{ stroke: '#4b5563' }}
+              tick={{ fill: 'rgb(var(--gray-400))', fontSize: 10 }}
+              axisLine={{ stroke: 'rgb(var(--gray-600))' }}
+              tickLine={{ stroke: 'rgb(var(--gray-600))' }}
               tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
               width={32}
             />
@@ -405,13 +405,13 @@ function GraficoIngresos({ reservas }) {
             {/* Reference line — average */}
             <ReferenceLine
               y={promedio}
-              stroke="#6ee7b7"
+              stroke="rgb(var(--emerald-300))"
               strokeDasharray="6 4"
               strokeWidth={1.5}
               label={{
                 value: `Promedio: ${formatCOP(promedio, { short: true })}`,
                 position: 'insideTopRight',
-                fill: '#6ee7b7',
+                fill: 'rgb(var(--emerald-300))',
                 fontSize: 11,
                 fontWeight: 600,
               }}
@@ -620,7 +620,7 @@ function GraficoEgresos({ egresos, filteredIds }) {
                 <Label
                   value={formatCOP(total)}
                   position="center"
-                  fill="#e5e7eb"
+                  fill="rgb(var(--gray-200))"
                   style={{ fontSize: '16px', fontWeight: 'bold' }}
                 />
               </Pie>

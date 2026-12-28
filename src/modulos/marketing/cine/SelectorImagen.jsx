@@ -25,7 +25,7 @@ export default function SelectorImagen({ escenas, indice, categoriaSugerida, onE
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/75 flex items-stretch sm:items-center justify-center sm:p-6" onClick={onCerrar}>
       <div className="w-full sm:max-w-2xl h-[100dvh] sm:h-[85vh] flex flex-col sm:rounded-2xl p-4 gap-3 safe-area-top safe-area-bottom"
-        style={{ background: "#0b1f0b", border: "1px solid rgba(77,142,30,0.35)" }} onClick={(e) => e.stopPropagation()}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between flex-shrink-0">
           <span className="text-base font-bold text-white">Imagen para la escena {indice + 1}</span>
           <button onClick={onCerrar} className="text-gray-300 p-2 -m-2" aria-label="Cerrar"><X className="w-6 h-6" /></button>
@@ -41,8 +41,8 @@ export default function SelectorImagen({ escenas, indice, categoriaSugerida, onE
               {delVideo.map(({ j, v }) => (
                 <button key={j} onClick={() => onElegirEscena(j)} className="relative aspect-[9/16] rounded-lg overflow-hidden bg-black/40 active:ring-2 ring-emerald-400">
                   <img src={v.fotograma_url} alt="" className="w-full h-full object-cover" />
-                  <span className="absolute top-1 left-1 text-[10px] px-1.5 rounded bg-black/70 text-white">Escena {j + 1}</span>
-                  {v.video_url && <span className="absolute bottom-1 right-1 text-[10px] px-1.5 rounded bg-fuchsia-700/80 text-white">clip</span>}
+                  <span className="absolute top-1 left-1 text-[10px] px-1.5 rounded bg-negro/70 text-blanco">Escena {j + 1}</span>
+                  {v.video_url && <span className="absolute bottom-1 right-1 text-[10px] px-1.5 rounded bg-fuchsia-700/80 text-blanco">clip</span>}
                 </button>
               ))}
             </div>

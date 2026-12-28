@@ -1,3 +1,11 @@
+// Los colores salen de variables CSS (src/estilos/colores.css): así el modo claro y el oscuro cambian
+// todas las pantallas a la vez, sin parches por pantalla. "blanco" y "negro" no cambian con el tema
+// (texto sobre botones verdes y sobre fotos).
+const ESCALA = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const variable = (nombre) => `rgb(var(--${nombre}) / <alpha-value>)`;
+const escala = (nombre) => Object.fromEntries(ESCALA.map((k) => [k, variable(`${nombre}-${k}`)]));
+const ESCALAS = ["gray", "emerald", "lime", "amber", "red", "sky", "green", "fuchsia", "pink", "violet", "yellow", "blue", "rose", "orange"];
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -7,60 +15,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Verde bosque del logo Earth Park (borde circular + texto "Earth Park")
-        emerald: {
-          50:  '#f2f9eb',
-          100: '#e0f1cc',
-          200: '#c1e49a',
-          300: '#96d05e',
-          400: '#6aae35',
-          500: '#4d8e1e',
-          600: '#3e7218',
-          700: '#305812',
-          800: '#22400c',
-          900: '#162908',
-          950: '#0a1404',
-        },
-        earth: {
-          50:  '#f2f9eb',
-          100: '#e0f1cc',
-          200: '#c1e49a',
-          300: '#96d05e',
-          400: '#6aae35',
-          500: '#4d8e1e',
-          600: '#3e7218',
-          700: '#305812',
-          800: '#22400c',
-          900: '#162908',
-          950: '#0a1404',
-        },
-        // Terracota/ladrillo inspirado en las alas superiores de la mariposa
+        ...Object.fromEntries(ESCALAS.map((n) => [n, escala(n)])),
+        white: variable("white"),
+        black: variable("black"),
+        blanco: "#ffffff",
+        negro: "#000000",
+        // Verde de la marca (mismo que emerald) y terracota de la mariposa
+        earth: escala("emerald"),
         bark: {
-          50:  '#fdf3ef',
-          100: '#fbe4da',
-          200: '#f6c5b2',
-          300: '#ee9d82',
-          400: '#e26a4e',
-          500: '#c4472a',
-          600: '#a0311a',
-          700: '#822515',
-          800: '#691d11',
-          900: '#56180e',
-          950: '#2e0b07',
+          50:  '#fdf3ef', 100: '#fbe4da', 200: '#f6c5b2', 300: '#ee9d82', 400: '#e26a4e', 500: '#c4472a',
+          600: '#a0311a', 700: '#822515', 800: '#691d11', 900: '#56180e', 950: '#2e0b07',
         },
-        sky: {
-          50:  '#f0f9ff',
-          100: '#e0f2fe',
-          200: '#bae6fd',
-          300: '#7dd3fc',
-          400: '#38bdf8',
-          500: '#0ea5e9',
-          600: '#0284c7',
-          700: '#0369a1',
-          800: '#075985',
-          900: '#0c4a6e',
-          950: '#082f49',
-        },
+        // Superficies que dependen del tema (index.css)
+        fondo: variable("fondo"),
+        hoja: variable("hoja"),
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],

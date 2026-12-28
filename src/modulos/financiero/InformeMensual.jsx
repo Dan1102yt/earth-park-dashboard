@@ -410,7 +410,7 @@ export default function InformeMensual() {
           action={
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-lg shadow-emerald-500/20"
+              className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-blanco text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors shadow-lg shadow-emerald-500/20"
             >
               <Printer className="w-4 h-4" />
               Generar PDF
@@ -464,7 +464,7 @@ export default function InformeMensual() {
 
       {/* ─────────────── Informe imprimible ─────────────── */}
       {/* En el celular la hoja A4 se desliza de lado dentro de su caja (no agranda toda la página) */}
-      <div className="informe-print overflow-x-auto print:overflow-visible">
+      <div className="informe-print tema-fijo overflow-x-auto print:overflow-visible">
 
         {/* Página 1 — Portada y resumen ejecutivo */}
         <section className="informe-page">

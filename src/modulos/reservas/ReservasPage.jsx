@@ -462,7 +462,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                           </td>
                           <td>
                             <div className="flex items-center gap-1">
-                              <Badge variant="info">{r.plan}</Badge>
+                              <Badge variant="info">{r.plan === "noche_desayuno" ? "Noche con desayuno" : r.plan}</Badge>
                               {isHist && <Badge variant="pending">CSV</Badge>}
                             </div>
                           </td>
@@ -512,7 +512,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Plan</span>
-                  <Badge variant="info">{selectedReserva.plan}</Badge>
+                  <Badge variant="info">{selectedReserva.plan === "noche_desayuno" ? "Noche con desayuno" : selectedReserva.plan}</Badge>
                 </div>
                 {selectedReserva.habitaciones?.length > 0 && (
                   <div className="flex justify-between gap-3">

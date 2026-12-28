@@ -12,7 +12,7 @@ import CarruselVisual from "./CarruselVisual";
 import { obtenerCategorias } from "./fotosCarrusel";
 
 const ICONOS = { carrusel: LayoutGrid, historias: MessageCircle, estrategia: Compass };
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 
 /* ─── Utilidades de UI ─────────────────────────────────────── */
 function CopiarBtn({ texto, label = "Copiar" }) {
@@ -226,7 +226,7 @@ export default function AgentePage() {
             <button key={m.id} onClick={() => setModoId(m.id)}
               className="text-left rounded-xl p-4 transition"
               style={{
-                background: activo ? "rgba(77,142,30,0.25)" : "rgba(10,22,6,0.6)",
+                background: activo ? "rgba(77,142,30,0.25)" : "var(--tarjeta)",
                 border: `1px solid ${activo ? "rgba(52,211,153,0.5)" : "rgba(77,142,30,0.18)"}`,
               }}>
               <div className="flex items-center gap-2">

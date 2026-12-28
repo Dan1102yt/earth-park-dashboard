@@ -325,12 +325,12 @@ export default function AsistentePage() {
     /* Fixed container that fills the content area excluding both nav bars */
     <div
       className="fixed inset-0 top-14 bottom-16 lg:top-0 lg:bottom-0 lg:left-64 flex flex-col z-10"
-      style={{ background: "linear-gradient(135deg, #050d03 0%, #091806 50%, #060f04 100%)" }}
+      style={{ background: "var(--fondo-degradado)" }}
     >
       {/* ── Header ──────────────────────────────────────────────── */}
       <div
         className="flex items-center justify-between px-4 py-3 border-b flex-shrink-0"
-        style={{ borderColor: "rgba(77,142,30,0.2)", background: "rgba(6,14,3,0.97)" }}
+        style={{ borderColor: "rgba(77,142,30,0.2)", background: "var(--nav)" }}
       >
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
@@ -375,7 +375,7 @@ export default function AsistentePage() {
                   className="text-left text-xs text-gray-300 px-3 py-2.5 rounded-xl border transition-all hover:text-white"
                   style={{
                     borderColor: "rgba(77,142,30,0.18)",
-                    background: "rgba(10,22,6,0.5)",
+                    background: "var(--tarjeta)",
                   }}
                   onMouseEnter={e => {
                     e.currentTarget.style.borderColor = "rgba(77,142,30,0.40)";
@@ -383,7 +383,7 @@ export default function AsistentePage() {
                   }}
                   onMouseLeave={e => {
                     e.currentTarget.style.borderColor = "rgba(77,142,30,0.18)";
-                    e.currentTarget.style.background = "rgba(10,22,6,0.5)";
+                    e.currentTarget.style.background = "var(--tarjeta)";
                   }}
                 >
                   {s}
@@ -420,7 +420,7 @@ export default function AsistentePage() {
                       border: "1px solid rgba(52,211,153,0.25)",
                     }
                   : {
-                      background: "rgba(10,22,6,0.75)",
+                      background: "var(--tarjeta)",
                       border: "1px solid rgba(77,142,30,0.15)",
                     }
               }
@@ -466,7 +466,7 @@ export default function AsistentePage() {
       {/* ── Input ───────────────────────────────────────────────── */}
       <div
         className="flex-shrink-0 border-t px-4 py-3"
-        style={{ borderColor: "rgba(77,142,30,0.2)", background: "rgba(6,14,3,0.97)" }}
+        style={{ borderColor: "rgba(77,142,30,0.2)", background: "var(--nav)" }}
       >
         <div className="flex gap-2 items-end max-w-3xl mx-auto">
           <textarea

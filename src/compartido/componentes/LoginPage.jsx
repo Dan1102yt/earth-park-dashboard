@@ -20,7 +20,7 @@ export default function LoginPage() {
   return (
     <div
       className="min-h-screen flex items-center justify-center"
-      style={{ background: "linear-gradient(135deg, #071a07 0%, #0f2e0f 50%, #071a07 100%)" }}
+      style={{ background: "var(--fondo-degradado)" }}
     >
       <div className="w-full max-w-sm px-4">
         {/* Logo */}
@@ -71,7 +71,7 @@ export default function LoginPage() {
               type="submit"
               disabled={loading}
               className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50
-                text-white font-semibold rounded-lg py-2.5 text-sm transition mt-2"
+                text-blanco font-semibold rounded-lg py-2.5 text-sm transition mt-2"
             >
               {loading ? "Verificando..." : "Entrar"}
             </button>
