@@ -4,7 +4,6 @@ import { useReservas } from "../contexto/ReservasContext";
 import { useAuth } from "../contexto/AuthContext";
 import SyncButton from "./SyncButton";
 import {
-  PlusCircle,
   CalendarDays,
   ChefHat,
   BedDouble,
@@ -53,7 +52,6 @@ const LOGO_URL = `${import.meta.env.BASE_URL}logo-earth-park.png`;
 const GRUPOS = [
   { titulo: "Operación", items: [
     { path: "/reservas",     label: "Reservas",     icon: CalendarDays },
-    { path: "/nueva",        label: "Nueva",        icon: PlusCircle   },
     { path: "/cocina",       label: "Cocina",       icon: ChefHat      },
     { path: "/hospedaje",    label: "Hospedaje",    icon: BedDouble    },
     { path: "/encuestas",    label: "Encuestas",    icon: ClipboardCheck },
@@ -76,7 +74,7 @@ const GRUPOS = [
 const tabs = GRUPOS.flatMap((g) => g.items);
 
 // En el celular: 4 accesos fijos + "Más" (el resto en una hoja que sube desde abajo)
-const PRINCIPALES = ["/reservas", "/nueva", "/marketing", "/financiero"];
+const PRINCIPALES = ["/reservas", "/cotizaciones", "/marketing", "/financiero"];
 const HERRAMIENTAS_MARKETING = [
   { path: "/marketing/agente", label: "Carruseles", icon: LayoutGrid },
   { path: "/marketing/cine", label: "Reels con IA", icon: Clapperboard },

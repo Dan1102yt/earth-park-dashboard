@@ -1,5 +1,6 @@
 // Cotizaciones: lista y editor. Las que arme el agente de WhatsApp llegarán aquí como borrador para aprobarlas.
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, FileText } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import { useReservas } from "../../compartido/contexto/ReservasContext";
@@ -29,6 +30,15 @@ export default function CotizacionesPage() {
     }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
+
+  // Desde Reservas → "Nueva cotización" (toda reserva nace de una cotización)
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("nueva") && datos?.planes.length) {
+      setAbierta(cotizacionNueva(datos.planes[0], datos.catalogo, usuario));
+      setParams({}, { replace: true });
+    }
+  }, [params, datos, usuario, setParams]);
 
   const actualizarEnLista = (c) => setLista((l) => (l.some((x) => x.id === c.id) ? l.map((x) => (x.id === c.id ? c : x)) : [c, ...l]));
 

@@ -30,6 +30,25 @@ function sumarDias(iso, dias) {
 
 const ent = (v) => Math.max(0, Math.round(Number(v) || 0));
 
+/** Estado del pago según lo recibido. */
+export const estadoDePago = (anticipo, total) => (total > 0 && anticipo >= total ? "pagado" : anticipo > 0 ? "anticipo" : "pendiente");
+
+/**
+ * Cambios hechos con "Editar" en el detalle de la reserva (anticipo, cuenta, cenas, habitaciones, notas, teléfono, canal).
+ * Recalcula saldo y estado con el total de la reserva. Las reservas históricas conservan sus montos.
+ */
+export function editarReserva(reserva, cambios, total) {
+  const r = { ...reserva, ...cambios, actualizado_at: new Date().toISOString() };
+  if (Array.isArray(r.habitaciones)) r.habitaciones = habitacionesDe(r);
+  if (!reserva.es_historico && total != null) {
+    const anticipo = Math.min(Math.round(total), ent(r.anticipo_cop));
+    r.anticipo_cop = anticipo;
+    r.saldo_cop = Math.round(total) - anticipo;
+    r.estado_pago = estadoDePago(anticipo, total);
+  }
+  return r;
+}
+
 /** Habitaciones asignadas, limpias para guardar en la reserva. */
 export const habitacionesDe = (cot) => (Array.isArray(cot.habitaciones) ? cot.habitaciones : [])
   .filter((h) => h?.id).map((h) => ({ id: h.id, pagan: ent(h.pagan), menores5: ent(h.menores5) }));
@@ -80,7 +99,7 @@ export function reservaDesdeCotizacion(cot, plan, extra = {}) {
     ...base,
     n_hamburguesa: ent(extra.n_hamburguesa),
     n_pechuga: ent(extra.n_pechuga),
-    estado_pago: anticipo >= total && total > 0 ? "pagado" : "anticipo",
+    estado_pago: estadoDePago(anticipo, total),
     anticipo_cop: anticipo,
     saldo_cop: total - anticipo,
     cuenta_pago: extra.cuenta_pago || "",
@@ -120,6 +139,8 @@ const textoHab = (hs = []) => hs.map((h) => `${h.id} (${h.pagan + h.menores5})`)
 export function diferenciasReserva(antes, despues) {
   const out = [];
   for (const [k, nombre] of CAMPOS_COMPARAR) {
+    // las reservas antiguas no guardaban las noches: no es un cambio
+    if (k === "noches" && antes[k] == null) continue;
     if ((antes[k] ?? null) !== (despues[k] ?? null)) out.push({ campo: nombre, clave: k, antes: antes[k] ?? "—", despues: despues[k] ?? "—" });
   }
   const ha = textoHab(antes.habitaciones);

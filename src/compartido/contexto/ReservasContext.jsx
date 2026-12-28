@@ -7,7 +7,7 @@ const CACHE = "earthpark_v1";           // copia de respaldo (y origen de la mig
 const MIGRADO = "ep_migrado_nube_v1";   // este equipo ya subió a la nube lo que tenía guardado
 const initialState = { reservas: [], egresos: [] };
 
-function reducer(state, action) {
+export function reducer(state, action) {
   switch (action.type) {
     case "ADD_RESERVA":
       return { ...state, reservas: [...state.reservas, action.payload] };

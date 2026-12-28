@@ -6,7 +6,6 @@ import { ReservasProvider } from "./compartido/contexto/ReservasContext";
 import LoginPage from "./compartido/componentes/LoginPage";
 import NavBar from "./compartido/componentes/NavBar";
 import InstalarApp from "./compartido/componentes/InstalarApp";
-import NuevaReserva from "./modulos/reservas/NuevaReserva";
 import ReservasPage from "./modulos/reservas/ReservasPage";
 import CocinaPage from "./modulos/cocina/CocinaPage";
 import HospedajePage from "./modulos/hospedaje/HospedajePage";
@@ -56,7 +55,7 @@ function AppContent() {
           <main className="main-content">
             <Routes>
               <Route path="/" element={<Navigate to="/reservas" replace />} />
-              <Route path="/nueva" element={<NuevaReserva />} />
+              <Route path="/nueva" element={<Navigate to="/cotizaciones" replace />} />
               <Route path="/reservas" element={<ReservasPage />} />
               <Route path="/cocina" element={<CocinaPage />} />
               <Route path="/hospedaje" element={<HospedajePage />} />
