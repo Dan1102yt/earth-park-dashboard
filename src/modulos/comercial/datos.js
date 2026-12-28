@@ -94,11 +94,17 @@ export async function completarOrigenWhatsApp(cots = []) {
   }
 }
 
+// ── Habitaciones, noches y canal "Voz a voz" (base-de-datos/14_habitaciones_y_postvisita.sql) ──
+export const MENSAJE_FALTA_14 = "Faltan las columnas de habitaciones. Corre base-de-datos/14_habitaciones_y_postvisita.sql en Supabase → SQL Editor.";
+
 export async function guardarCotizacion(cot) {
   const fila = { ...cot, actualizado_at: new Date().toISOString() };
   if (!fila.id) delete fila.id;
   if (!fila.numero) delete fila.numero;
+  // habitaciones y noches solo se envían si la cotización las usa (sin ellas se puede guardar aunque falte el SQL 14)
   const r = await sb().from("cotizaciones").upsert(fila).select().single();
+  if (r.error && faltaOrigen(r.error.message) && /habitaciones|noches/.test(r.error.message)) throw new Error(MENSAJE_FALTA_14);
+  if (r.error && /cotizaciones_canal_valido/.test(r.error.message)) throw new Error(MENSAJE_FALTA_14);
   if (r.error && faltaOrigen(r.error.message) && /canal|pieza_codigo|campana|mensaje_inicial/.test(r.error.message)) throw new Error(MENSAJE_FALTA_13);
   return revisar(r);
 }

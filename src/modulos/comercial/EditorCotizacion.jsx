@@ -7,7 +7,10 @@ import { useReservas } from "../../compartido/contexto/ReservasContext";
 import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
 import {
   calcularCotizacion, itemsDesdePlan, itemDeCatalogo, pesos, tituloDia, ESTADOS, CODIGO_GUIA, UNIDADES, fechasTexto, quienesVienen,
+  esSoloHospedaje, itemsConHabitaciones, PLAN_NOCHE, personasQuePagan,
 } from "./calculo";
+import { HABITACIONES, repartir } from "../../configuracion/habitacionesConfig";
+import SeccionHabitaciones from "./SeccionHabitaciones";
 import { guardarCotizacion, subirPdf, urlFoto, cargarPiezas, cargarGastos } from "./datos";
 import { CANALES_VENTA, completarOrigen, detectarCodigo } from "../../compartido/utilidades/origenReservas";
 import DocumentoCotizacion from "./DocumentoCotizacion";
@@ -17,8 +20,14 @@ import { prepararImagenes, generarPdf } from "./pdf";
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-xl px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
 const etiqueta = "text-xs text-gray-400 mb-1 block";
 
+/** Campos que cambian al elegir Noche con desayuno: 1 noche, sin guía y las habitaciones repartidas. */
+function datosNoche(c, plan, catalogo) {
+  const habitaciones = repartir({ pagan: personasQuePagan(c), menores5: c.menores5 }, HABITACIONES).asignadas;
+  return { noches: 1, incluir_guia: false, habitaciones, items: itemsConHabitaciones(itemsDesdePlan(plan, catalogo), habitaciones, 1, true) };
+}
+
 export function cotizacionNueva(plan, catalogo, usuario) {
-  return {
+  const c = {
     estado: "borrador",
     cliente: { nombre: "", telefono: "", origen: "" },
     adultos: 2, ninos5: 0, menores5: 0,
@@ -34,6 +43,7 @@ export function cotizacionNueva(plan, catalogo, usuario) {
     origen: "panel",
     creado_por: usuario?.nombre || usuario?.username || null,
   };
+  return plan?.id === PLAN_NOCHE ? { ...c, ...datosNoche(c, plan, catalogo) } : c;
 }
 
 function Seccion({ titulo, children, derecha }) {
@@ -73,7 +83,11 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
   const plan = planes.find((p) => p.id === cot.plan_id);
   const guia = catalogo.find((c) => c.codigo === CODIGO_GUIA);
   const actividades = catalogo.filter((c) => c.activo && c.codigo !== CODIGO_GUIA);
-  const nDias = Math.max(plan?.dias || 1, ...cot.items.map((i) => i.dia || 1));
+  const soloHospedaje = esSoloHospedaje(cot, plan);
+  const nDias = soloHospedaje ? 1 : Math.max(plan?.dias || 1, ...cot.items.map((i) => i.dia || 1));
+  const noches = soloHospedaje ? Math.max(1, Number(cot.noches) || 1) : Number(plan?.noches) || 0;
+  const cambiarHabitaciones = (lista) => setCot((c) => ({ ...c, habitaciones: lista, items: itemsConHabitaciones(c.items, lista, noches, soloHospedaje) }));
+  const cambiarNoches = (v) => setCot((c) => ({ ...c, noches: Math.max(1, v), items: itemsConHabitaciones(c.items, c.habitaciones || [], Math.max(1, v), true) }));
 
   const t = useMemo(() => calcularCotizacion({
     items: cot.items, adultos: cot.adultos, ninos5: cot.ninos5, menores5: cot.menores5,
@@ -100,7 +114,9 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     if (!p) return;
     const tocado = cot.id && cot.plan_id !== id;
     if (tocado && !window.confirm("Al cambiar de plan se reemplazan las actividades, las fotos y el mensaje. ¿Seguimos?")) return;
-    cambiar({ plan_id: id, items: itemsDesdePlan(p, catalogo), fotos: structuredClone(p.fotos || {}), mensaje: p.mensaje || "", dias_guia: p.dias || 1 });
+    const base = { plan_id: id, items: itemsDesdePlan(p, catalogo), fotos: structuredClone(p.fotos || {}), mensaje: p.mensaje || "", dias_guia: p.dias || 1 };
+    if (id === PLAN_NOCHE) cambiar({ ...base, ...datosNoche(cot, p, catalogo) });
+    else cambiar({ ...base, ...(cot.noches != null ? { noches: null } : {}) });
   };
 
   const elegirTipo = (id) => {
@@ -225,7 +241,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
 
   const textoWhatsApp = () => [
     `¡Hola, ${cot.cliente?.nombre || ""}! Te comparto la propuesta de Earth Park 🦋`,
-    `*${plan?.nombre || ""}* · ${fechasTexto(cot.llegada, t.dias)}`,
+    `*${plan?.nombre || ""}* · ${fechasTexto(cot.llegada, soloHospedaje ? noches + 1 : t.dias)}`,
     quienesVienen(cot),
     `Total: *${pesos(t.total)}* (${pesos(t.porPersona)} por persona que paga)`,
     t.guia ? `Si prefieren ir sin guía: ${pesos(t.totalSinGuia)}` : "",
@@ -308,12 +324,19 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
               <Numero label="Adultos" value={cot.adultos} onChange={(v) => cambiar({ adultos: v })} />
               <Numero label="Niños de 5+ años" value={cot.ninos5} onChange={(v) => cambiar({ ninos5: v })} />
               <Numero label="Menores de 5 (no pagan)" value={cot.menores5} onChange={(v) => cambiar({ menores5: v })} />
+              {soloHospedaje && <Numero label="Noches" min={1} value={noches} onChange={cambiarNoches} />}
               <label className="block col-span-2"><span className={etiqueta}>Fechas en la propuesta (opcional)</span>
                 <input className={campo} value={cot.cliente?.fechas_texto || ""} onChange={(e) => cambiarCliente("fechas_texto", e.target.value)} placeholder="12 y 13 de diciembre (25 personas cada día)" /></label>
               <label className="block col-span-2"><span className={etiqueta}>Cantidad de personas en la propuesta (opcional)</span>
                 <input className={campo} value={cot.cliente?.grupo_texto || ""} onChange={(e) => cambiarCliente("grupo_texto", e.target.value)} placeholder="50 personas · 25 por día" /></label>
             </div>
           </Seccion>
+
+          {(soloHospedaje || noches > 0) && (
+            <SeccionHabitaciones cot={cot} soloHospedaje={soloHospedaje} noches={noches} reservas={state.reservas}
+              reservaPropia={cot.id ? state.reservas.find((r) => esReservaDeCotizacion(r, cot))?.reserva_id : null}
+              onCambiar={cambiarHabitaciones} campo={campo} etiqueta={etiqueta} />
+          )}
 
           <Seccion titulo="Precio">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
@@ -333,17 +356,17 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
             </label>
           </Seccion>
 
-          <Seccion titulo="Actividades por día">
+          <Seccion titulo={soloHospedaje ? "Líneas de la cotización" : "Actividades por día"}>
             <div className="space-y-4">
               {Array.from({ length: nDias }, (_, d) => (
                 <div key={d}>
-                  <p className="text-sm font-semibold text-orange-300 mb-2">{tituloDia(cot.llegada, d)}</p>
+                  {!soloHospedaje && <p className="text-sm font-semibold text-orange-300 mb-2">{tituloDia(cot.llegada, d)}</p>}
                   <div className="space-y-1.5">
                     {cot.items.map((it, k) => ((it.dia || 1) !== d + 1 ? null : (
                       <div key={k} className="flex items-center gap-2 bg-black/20 rounded-lg px-2.5 py-1.5">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm text-white truncate">{it.actividad}</p>
-                          <p className="text-[11px] text-gray-500">{UNIDADES[it.unidad] || it.unidad}</p>
+                          <p className="text-[11px] text-gray-500">{UNIDADES[it.unidad] || it.unidad}{it.unidad === "habitacion_noche" ? ` · ${it.noches || 1} ${(it.noches || 1) === 1 ? "noche" : "noches"}` : ""}</p>
                         </div>
                         <input type="number" min={0} step={1000} value={it.precio} onChange={(e) => precioItem(k, e.target.value)}
                           className="!w-24 sm:!w-28 flex-none !bg-black/30 !border-emerald-900/60 !rounded-lg !px-2 !py-1 text-base sm:text-sm text-right text-white" aria-label="Precio" />
@@ -402,7 +425,8 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
 
         <aside className="glass-card p-4 sm:p-5 lg:sticky lg:top-4 space-y-2 text-sm">
           <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-2">Resumen</h2>
-          <Fila k={`Actividades (${t.pagan} pagan)`} v={pesos(t.subtotal)} />
+          {t.habitaciones > 0 && <Fila k={`Hospedaje (${noches} ${noches === 1 ? "noche" : "noches"})`} v={pesos(t.habitaciones)} />}
+          {(t.subtotal - (t.habitaciones || 0) > 0 || !t.habitaciones) && <Fila k={`Actividades (${t.pagan} pagan)`} v={pesos(t.subtotal - (t.habitaciones || 0))} />}
           {t.descuentoValor > 0 && <Fila k={`Descuento ${Math.round(t.descuento * 100)} %`} v={`−${pesos(t.descuentoValor)}`} />}
           {t.guia > 0 && <Fila k={`Guía (${t.diasGuia} d)`} v={pesos(t.guia)} />}
           <div className="border-t border-emerald-900/60 pt-2"><Fila k="Total" v={pesos(t.total)} fuerte /></div>

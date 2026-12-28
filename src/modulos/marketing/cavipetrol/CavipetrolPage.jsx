@@ -197,7 +197,7 @@ Responde SOLO JSON: {"aprobada":true|false,"se_entiende_en_3s":true|false,"ortog
               </select>
               <label className="flex items-center gap-1 text-xs text-gray-300"><input type="checkbox" checked={p.mariposas} onChange={(e) => cambiar({ mariposas: e.target.checked })} className="accent-lime-400" /> Mariposas EP</label>
               <select value={p.plan} onChange={(e) => cambiar({ plan: e.target.value, incluye: (INCLUYE_CORTO[e.target.value] || []).join("\n") })} className={`${campo} !w-auto ml-auto`}>
-                {Object.keys(PLANES).map((id) => <option key={id} value={id}>{nombrePlan(id)}</option>)}
+                {Object.keys(PLANES).filter((id) => !PLANES[id].por_habitacion).map((id) => <option key={id} value={id}>{nombrePlan(id)}</option>)}
               </select>
             </div>
           </div>

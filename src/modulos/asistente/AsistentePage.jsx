@@ -6,6 +6,8 @@ import { supabase } from "../../compartido/lib/supabaseClient";
 import { Bot, Send, User, Loader2, Sparkles, RotateCcw } from "lucide-react";
 import { MODELO_CLAUDE } from "../../configuracion/modelosIA";
 import { CONFIG } from "../../configuracion/config";
+import { PLANES } from "../../configuracion/planesConfig";
+import { textoHabitaciones } from "../../configuracion/habitacionesConfig";
 
 const MODEL    = MODELO_CLAUDE;
 const USUARIO  = "earth-park-owner";
@@ -90,9 +92,10 @@ function buildSistema(state) {
   return `Eres el asesor financiero experto y consultor de negocios de Earth Park, parque temático de ecoturismo en Macanal, Boyacá, Colombia. Tu rol es dar análisis financieros rigurosos, recomendaciones de inversión y gestión operativa con enfoque en rentabilidad y sostenibilidad.
 
 ## Negocio
-Earth Park ofrece experiencias de ecoturismo con hospedaje (Cabaña Mariposa: máx 5 personas, Cuarto Ancestros: máx 2 personas), gastronomía y actividades de naturaleza.
-Planes: Visita (1 día sin noche), 2D1N (2 días 1 noche), 3D2N (3 días 2 noches).
-Precios: Experiencias $212.000/p · Alimentación $90.000/p · Alojamiento $90.000/p · Guía 2D1N $120.000 · Guía 3D2N $240.000
+Earth Park ofrece experiencias de ecoturismo con hospedaje, gastronomía y actividades de naturaleza.
+${textoHabitaciones()}
+Planes (precio por persona): ${Object.entries(PLANES).filter(([, p]) => !p.por_habitacion).map(([id, p]) => `${id} ${p.nombre} ${formatCOP(p.precio_por_persona)}`).join(" · ")} · noche_desayuno Noche con desayuno (se cobra por habitación).
+Guía por noche: 2D1N ${formatCOP(CONFIG.precios.guia_2D1N)} · 3D2N ${formatCOP(CONFIG.precios.guia_3D2N)}. Las reservas que vienen de una cotización usan el total de la cotización.
 
 ## Dashboard financiero — hoy ${hoy}
 - Total reservas en sistema: ${reservas.length}

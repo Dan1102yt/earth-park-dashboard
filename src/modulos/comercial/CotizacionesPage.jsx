@@ -5,8 +5,8 @@ import { useAuth } from "../../compartido/contexto/AuthContext";
 import { useReservas } from "../../compartido/contexto/ReservasContext";
 import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
 import PageHeader from "../../compartido/componentes/PageHeader";
-import { cargarCatalogo, cargarDescuentos, cargarPlanes, listarCotizaciones, cargarEmpresa } from "./datos";
-import { ESTADOS, pesos, fechasTexto } from "./calculo";
+import { cargarCatalogo, cargarDescuentos, cargarPlanes, listarCotizaciones, cargarEmpresa, MENSAJE_FALTA_14 } from "./datos";
+import { ESTADOS, pesos, fechasTexto, PLAN_NOCHE } from "./calculo";
 import EditorCotizacion, { cotizacionNueva } from "./EditorCotizacion";
 
 export default function CotizacionesPage() {
@@ -60,6 +60,9 @@ export default function CotizacionesPage() {
         }
       />
       {error && <p className="text-sm text-amber-300 glass-card p-3 mb-4">{error}</p>}
+      {datos?.planes.length > 0 && !datos.planes.some((p) => p.id === PLAN_NOCHE) && (
+        <p className="text-xs text-amber-300 glass-card p-3 mb-4">Falta el plan "Noche con desayuno". {MENSAJE_FALTA_14}</p>
+      )}
       {datos && faltanEnReservas.length > 0 && (
         <div className="glass-card p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-2 justify-between border border-amber-400/30">
           <p className="text-sm text-amber-200">

@@ -48,7 +48,7 @@ const estadoMap = {
 
 const CATEGORIAS_EGRESO = [
   "cocina", "desayuno", "cena", "bebida", "evento",
-  "transporte", "guía", "mantenimiento", "insumos", "otro",
+  "transporte", "guía", "alojamiento", "mantenimiento", "insumos", "otro",
 ];
 
 const emptyEgreso = {

@@ -32,3 +32,23 @@ describe("reservaDesdeCotizacion", () => {
     expect(claveDePlan({ id: "x", noches: 1 })).toBe("2D1N");
   });
 });
+
+describe("Noche con desayuno y habitaciones", () => {
+  const noche = { id: "noche_desayuno", noches: 1 };
+  it("el plan de 1 noche con desayuno no se confunde con 2D1N", () => {
+    expect(claveDePlan(noche)).toBe("noche_desayuno");
+  });
+  it("copia las habitaciones, las noches elegidas y el teléfono", () => {
+    const r = reservaDesdeCotizacion({ ...cot, noches: 3, habitaciones: [{ id: "colibri", pagan: 3, menores5: 0 }] }, noche);
+    expect(r.noches).toBe(3);
+    expect(r.fecha_fin).toBe("2026-12-15");
+    expect(r.habitaciones).toEqual([{ id: "colibri", pagan: 3, menores5: 0 }]);
+    expect(r.cliente_telefono).toBe("300");
+  });
+  it("una cotización antigua sin los campos nuevos pasa con el mismo total", () => {
+    const r = reservaDesdeCotizacion(cot, { id: "2d1n", noches: 1 });
+    expect(r.precio_total_manual).toBe(2000000);
+    expect(r.habitaciones).toEqual([]);
+    expect(r.noches).toBe(1);
+  });
+});

@@ -8,8 +8,9 @@
 import { CONFIG } from "./config";
 import { PLANES } from "./planesConfig";
 import { COSTOS_PRODUCTOS } from "./costosConfig";
+import { HABITACIONES } from "./habitacionesConfig";
 
-const VIVOS = { config: CONFIG, planes: PLANES, costos_productos: COSTOS_PRODUCTOS };
+const VIVOS = { config: CONFIG, planes: PLANES, costos_productos: COSTOS_PRODUCTOS, habitaciones: HABITACIONES };
 const DEFECTOS = structuredClone(VIVOS);
 
 export const CLAVES = Object.keys(VIVOS);

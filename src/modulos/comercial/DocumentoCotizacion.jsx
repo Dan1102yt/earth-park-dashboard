@@ -2,7 +2,8 @@
 // Las fotos llegan ya recortadas (data URL) porque html2canvas no entiende object-fit.
 import { forwardRef } from "react";
 import { completarEmpresa, CANALES, hayPagos } from "./empresa";
-import { pesos, plural, quienesVienen, tituloDia, fechasTexto, duracionTexto, saludo } from "./calculo";
+import { pesos, plural, quienesVienen, tituloDia, fechasTexto, duracionTexto, saludo, esSoloHospedaje } from "./calculo";
+import { nombreHabitacion } from "../../configuracion/habitacionesConfig";
 
 export const TAM_FOTOS = { portada: [1240, 662], portadaCompacta: [1240, 484], dia: [540, 540], tira: [600, 300] };
 
@@ -70,6 +71,10 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
   const compacto = dias >= 3;
   const nombre = cot.cliente?.nombre?.trim() || "familia";
   const origen = cot.cliente?.origen?.trim();
+  // Noche con desayuno: la propuesta habla de habitaciones y noches, no de actividades
+  const soloHospedaje = esSoloHospedaje(cot, plan);
+  const noches = Math.max(1, Number(cot.noches) || plan?.noches || 1);
+  const lineasHab = (cot.items || []).filter((i) => i.unidad === "habitacion_noche");
   // La propuesta NO muestra el valor de cada actividad: solo el total, el valor por persona y el anticipo.
 
   const cierre = (
@@ -77,7 +82,9 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
       <div className="cz-tot">
         <div className="cz-info">
           <h4>Incluye</h4>
-          Todas las actividades del plan, día a día, y la asistencia al viajero{t.guia ? ", y un guía profesional que los acompaña en el recorrido" : ""}.<br />
+          {soloHospedaje
+            ? <>{plural(noches, "noche", "noches")} de hospedaje en {lineasHab.length === 1 ? "la habitación" : "las habitaciones"} {lineasHab.map((l) => nombreHabitacion(l.habitacion)).join(", ")}, con desayuno incluido. Llegada desde las 3 p. m. y salida hasta la 1 p. m.{t.guia ? " Un guía profesional los acompaña." : ""}</>
+            : <>Todas las actividades del plan, día a día, y la asistencia al viajero{t.guia ? ", y un guía profesional que los acompaña en el recorrido" : ""}.</>}<br />
           <h4 style={{ marginTop: "2.5mm" }}>No incluye</h4>
           Transporte. Los menores de 5 años no pagan; desde los 5 años pagan tarifa normal.<br />
           <h4 style={{ marginTop: "2.5mm" }}>Para separar su fecha</h4>
@@ -86,7 +93,8 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
           {!conPagos && (<><h4 style={{ marginTop: "2.5mm" }}>Pagos</h4>Bancolombia o Nequi. Les enviamos los datos cuando confirmen.</>)}
         </div>
         <div className="cz-tbox">
-          <div><span>Actividades</span><span>{pesos(t.subtotal)}</span></div>
+          {t.habitaciones > 0 && <div><span>Hospedaje ({plural(noches, "noche", "noches")})</span><span>{pesos(t.habitaciones)}</span></div>}
+          {t.subtotal - (t.habitaciones || 0) > 0 && <div><span>Actividades</span><span>{pesos(t.subtotal - (t.habitaciones || 0))}</span></div>}
           {t.descuentoValor > 0 && <div><span>Descuento ({Math.round(t.descuento * 100)} %)</span><span>−{pesos(t.descuentoValor)}</span></div>}
           {t.guia > 0 && <div><span>Guía profesional ({plural(t.diasGuia, "día", "días")})</span><span>{pesos(t.guia)}</span></div>}
           <div className="big"><span>Total</span><span>{pesos(t.total)}</span></div>
@@ -128,7 +136,7 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
 
   const datos = [
     ["Para", nombre],
-    ["Fechas", cot.cliente?.fechas_texto?.trim() || fechasTexto(cot.llegada, dias)],
+    ["Fechas", cot.cliente?.fechas_texto?.trim() || fechasTexto(cot.llegada, soloHospedaje ? noches + 1 : dias)],
     ["Quiénes vienen", cot.cliente?.grupo_texto?.trim() || quienesVienen(cot)],
     ...(origen ? [["Desde", origen]] : []),
   ];
@@ -145,7 +153,7 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
           <div className="cz-ht">
             <small>{plan?.subtitulo || "Earth Park"}</small>
             <h1>{plan?.nombre || "Su plan en Earth Park"}</h1>
-            <p>{duracionTexto(plan)} · Earth Park, Macanal (Boyacá)</p>
+            <p>{soloHospedaje ? `${plural(noches, "noche", "noches")} · desayuno incluido` : duracionTexto(plan)} · Earth Park, Macanal (Boyacá)</p>
           </div>
         </div>
         {animales.mariposaAzul && <img className="cz-mar" src={animales.mariposaAzul} alt="" style={{ top: compacto ? "70mm" : "99mm", right: "16mm", width: "20mm", transform: "rotate(12deg)" }} />}
@@ -154,9 +162,27 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
             {datos.map(([k, v]) => <div key={k} className="cz-dato"><span>{k}</span><b>{v}</b></div>)}
           </div>
           <p className="cz-msg" style={compacto ? { fontSize: "11pt", margin: "4mm 0 1mm" } : undefined}>{saludo(cot.mensaje, nombre)}</p>
+          {soloHospedaje ? (
+            <>
+              <h2 className="con-ani">Su hospedaje{animales.colibri && <img className="cz-ani" src={animales.colibri} alt="" style={{ height: "11mm", transform: "rotate(-8deg)" }} />}</h2>
+              {lineasHab.map((l, i) => (
+                <div key={i} className="cz-dcard">
+                  {imgs.dias?.[i] && <img src={imgs.dias[i]} alt="" />}
+                  <div>
+                    <h3>Habitación {nombreHabitacion(l.habitacion)}</h3>
+                    <ul>
+                      <li>{plural(Number(l.pagan || 0) + Number(l.menores5 || 0), "persona", "personas")}{l.menores5 ? ` (${plural(Number(l.menores5), "menor de 5", "menores de 5")})` : ""}</li>
+                      <li>{plural(Number(l.noches) || noches, "noche", "noches")}, desayuno incluido</li>
+                      <li>Llegada desde las 3 p. m. · salida hasta la 1 p. m.</li>
+                    </ul>
+                  </div>
+                </div>
+              ))}
+            </>
+          ) : (<>
           <h2 className="con-ani" style={compacto ? { margin: "2mm 0 2.5mm" } : undefined}>Su plan, día a día{animales.colibri && <img className="cz-ani" src={animales.colibri} alt="" style={{ height: "11mm", transform: "rotate(-8deg)" }} />}</h2>
           {t.porDia.map((d, i) => {
-            const nombres = [...d.lineas.map((l) => l.actividad)];
+            const nombres = d.lineas.filter((l) => l.unidad !== "habitacion_noche").map((l) => l.actividad);
             return (
               <div key={i} className="cz-dcard" style={compacto ? { marginBottom: "2.5mm" } : undefined}>
                 {imgs.dias?.[i] && <img src={imgs.dias[i]} alt="" style={compacto ? { width: "38mm", height: "38mm" } : undefined} />}
@@ -167,6 +193,7 @@ const DocumentoCotizacion = forwardRef(function DocumentoCotizacion({ cot, plan,
               </div>
             );
           })}
+          </>)}
         </div>
         <Pie izq="Earth Park · Ecoturismo en Macanal, Valle de Tenza" der={[empresa.contacto.whatsapp && `WhatsApp ${empresa.contacto.whatsapp}`, empresa.contacto.web].filter(Boolean).join(" · ")} />
       </div>
