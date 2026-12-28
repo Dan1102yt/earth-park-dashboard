@@ -2,6 +2,11 @@
 
 Registro corto del porqué de las cosas. Agrega las nuevas arriba.
 
+- **2026-12 · Hospedaje por habitación y noche.** Cada habitación tiene su tarifa de pareja y su capacidad (`src/configuracion/habitacionesConfig.js`); la persona adicional paga $90.000 (hospedaje + desayuno). Así el precio refleja la habitación que se vende y no se sobrevende: total 19 cupos. Las reservas y cotizaciones viejas conservan su total.
+- **2026-12 · Toda reserva nace de una cotización.** Se quitó "Nueva reserva": la reserva se crea con "Reservó" y se actualiza desde la cotización. Así el total, las habitaciones y el canal salen de un solo lugar.
+- **2026-12 · Canal "Voz a voz".** Separa a quien oyó de Earth Park sin una persona concreta de los referidos, que sí tienen nombre.
+- **2026-12 · Modo claro por defecto.** Los colores son variables CSS, con un botón para volver al oscuro. El PDF y el informe mensual no cambian con el tema.
+- **2026-12 · Postvisita dentro de la reserva, sin envíos automáticos.** Todo se guarda en `datos.postvisita` (sin tablas ni permisos nuevos). La app arma los textos y abre WhatsApp; una persona los envía.
 - 2026-12 · Cada pieza lleva código EP-xxx y cada cotización su canal, para medir costo por reserva.
 - **2026-11 · TikTok como borrador, sin auditoría.** Lu manda cada pieza a la bandeja de TikTok y Oscar publica desde la app, eligiendo el sonido en tendencia. Así se evita la auditoría de TikTok, sin la cual todo lo publicado directo saldría privado.
 - **2026-11 · La Oficina como videojuego.** Nivel, XP, monedas, racha y ruta de la semana se calculan del plan real (`contenido_plan`). No se pueden editar a mano. La racha cuenta **semanas** cumpliendo el plan: con 3 o 4 publicaciones por semana, una racha de días se rompería siempre. Las reglas están en `src/modulos/marketing/oficina/juego.js`. Las compras se guardan en la configuración de la oficina (`config_oficina` → `_juego`).

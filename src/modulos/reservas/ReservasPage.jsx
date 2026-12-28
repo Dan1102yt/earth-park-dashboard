@@ -24,6 +24,7 @@ import {
   ChevronRight,
   X,
   ChefHat,
+  HeartHandshake,
   BedDouble,
   Trash2,
   PlusCircle,
@@ -891,6 +892,13 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                 >
                   <Pencil className="w-4 h-4" />
                   Editar
+                </button>
+                <button
+                  onClick={() => navigate(`/postvisita?reserva_id=${selectedReserva.reserva_id}`)}
+                  className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
+                >
+                  <HeartHandshake className="w-4 h-4" />
+                  Postvisita
                 </button>
                 <button
                   onClick={() => navigate(`/cocina?reserva_id=${selectedReserva.reserva_id}`)}

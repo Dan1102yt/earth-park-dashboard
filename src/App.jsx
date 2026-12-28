@@ -7,6 +7,7 @@ import LoginPage from "./compartido/componentes/LoginPage";
 import NavBar from "./compartido/componentes/NavBar";
 import InstalarApp from "./compartido/componentes/InstalarApp";
 import ReservasPage from "./modulos/reservas/ReservasPage";
+import PostvisitaPage from "./modulos/postvisita/PostvisitaPage";
 import CocinaPage from "./modulos/cocina/CocinaPage";
 import HospedajePage from "./modulos/hospedaje/HospedajePage";
 import FinancieroPage from "./modulos/financiero/FinancieroPage";
@@ -57,6 +58,7 @@ function AppContent() {
               <Route path="/" element={<Navigate to="/reservas" replace />} />
               <Route path="/nueva" element={<Navigate to="/cotizaciones" replace />} />
               <Route path="/reservas" element={<ReservasPage />} />
+              <Route path="/postvisita" element={<PostvisitaPage />} />
               <Route path="/cocina" element={<CocinaPage />} />
               <Route path="/hospedaje" element={<HospedajePage />} />
               <Route path="/financiero" element={<FinancieroPage />} />

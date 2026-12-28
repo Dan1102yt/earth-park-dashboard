@@ -28,7 +28,16 @@ export const EMPRESA_INICIAL = {
     web: "earthpark.com.co",
   },
   logos: {}, // { bancolombia, nequi, whatsapp, instagram, tiktok, facebook, correo, web } → URL de la imagen subida
+  // Enlaces del mensaje de agradecimiento de la postvisita. NO salen en la propuesta (por eso no están en CANALES).
+  postvisita: { resena_google: "", instagram: "", tiktok: "", facebook: "" },
 };
+
+export const ENLACES_POSTVISITA = [
+  { clave: "resena_google", nombre: "Reseña en Google Maps" },
+  { clave: "instagram", nombre: "Instagram" },
+  { clave: "tiktok", nombre: "TikTok" },
+  { clave: "facebook", nombre: "Facebook" },
+];
 
 /** Une lo guardado con los valores iniciales (por si faltan campos). */
 export function completarEmpresa(d = {}) {
@@ -40,6 +49,7 @@ export function completarEmpresa(d = {}) {
     },
     contacto: { ...b.contacto, ...(d.contacto || {}) },
     logos: { ...(d.logos || {}) },
+    postvisita: { ...b.postvisita, ...(d.postvisita || {}) },
   };
 }
 

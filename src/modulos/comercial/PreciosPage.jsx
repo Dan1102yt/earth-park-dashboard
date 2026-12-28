@@ -5,7 +5,7 @@ import { Save, Plus, Trash2, ImageIcon, Upload } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import PageHeader from "../../compartido/componentes/PageHeader";
 import { cargarCatalogo, cargarPlanes, cargarDescuentos, guardarCatalogo, guardarPlan, guardarDescuento, borrarCatalogo, urlFoto, cargarEmpresa, guardarEmpresa, subirLogo } from "./datos";
-import { completarEmpresa, CANALES, iconoGenerico } from "./empresa";
+import { completarEmpresa, CANALES, iconoGenerico, ENLACES_POSTVISITA } from "./empresa";
 import { pesos, UNIDADES, CODIGO_GUIA } from "./calculo";
 import ElegirFoto from "./ElegirFoto";
 import { usePrecios } from "../../compartido/contexto/PreciosContext";
@@ -166,7 +166,7 @@ function PlanEditor({ plan, catalogo, onGuardar }) {
   const Mini = ({ r, et, onClick }) => (
     <button onClick={onClick} className="relative rounded-lg overflow-hidden border border-emerald-900/60 aspect-[4/3] bg-black/30">
       {r ? <img src={urlFoto(r)} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-gray-500 m-auto" />}
-      <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[10px] text-white py-0.5 px-1.5 text-left">{et}</span>
+      <span className="absolute bottom-0 inset-x-0 bg-negro/60 text-[10px] text-blanco py-0.5 px-1.5 text-left">{et}</span>
     </button>
   );
 
@@ -301,6 +301,17 @@ function Empresa({ onAviso, onError }) {
           ))}
         </div>
         <p className="text-xs text-gray-500 mt-3">Toca cada cuadro para subir el logo oficial (PNG con fondo transparente). Mientras no lo subas, sale un ícono genérico.</p>
+      </section>
+      <section className="glass-card p-4 sm:p-5">
+        <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-1">Postvisita: enlaces del agradecimiento</h2>
+        <p className="text-xs text-gray-500 mb-3">Van en el mensaje de agradecimiento después de cada visita. No salen en la propuesta. Pega el enlace completo (https://…).</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {ENLACES_POSTVISITA.map((c) => (
+            <label key={c.clave} className="block"><span className="text-xs text-gray-400">{c.nombre}</span>
+              <input className={campo} inputMode="url" value={e.postvisita[c.clave] || ""} placeholder="https://"
+                onChange={(x) => setE({ ...e, postvisita: { ...e.postvisita, [c.clave]: x.target.value } })} /></label>
+          ))}
+        </div>
       </section>
       {cambio && <button onClick={guardar} className="btn-primary flex items-center gap-2"><Save className="w-4 h-4" /> Guardar datos de la empresa</button>}
     </div>

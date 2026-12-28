@@ -13,6 +13,7 @@ export const PLANES = [
   { id: "pasadia", nombre: "Pasadía", claves: ["pasadia", "hollywood boyacense"] },
   { id: "2D1N", nombre: "Conoce y descansa en Macanal", claves: ["2d1n", "conoce y descansa"] },
   { id: "3D2N", nombre: "Tesoros del Valle de Tenza", claves: ["3d2n", "tesoros"] },
+  { id: "noche_desayuno", nombre: "Noche con desayuno", claves: ["noche con desayuno"] },
 ];
 
 export const CATEGORIAS = [

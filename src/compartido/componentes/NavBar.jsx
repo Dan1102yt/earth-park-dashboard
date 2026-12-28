@@ -7,6 +7,7 @@ import BotonTema from "./BotonTema";
 import {
   CalendarDays,
   ChefHat,
+  HeartHandshake,
   BedDouble,
   TrendingUp,
   Bot,
@@ -56,6 +57,7 @@ const GRUPOS = [
     { path: "/cocina",       label: "Cocina",       icon: ChefHat      },
     { path: "/hospedaje",    label: "Hospedaje",    icon: BedDouble    },
     { path: "/encuestas",    label: "Encuestas",    icon: ClipboardCheck },
+    { path: "/postvisita",   label: "Postvisita",   icon: HeartHandshake },
   ] },
   { titulo: "Ventas", items: [
     { path: "/cotizaciones", label: "Cotizaciones", icon: FileSignature },

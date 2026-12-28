@@ -9,6 +9,7 @@ Archivo: `servidor/worker.js` · Worker: `earth-park-proxy`.
 | `/` (por defecto) | Habla con Claude (IA) sin exponer la clave |
 | `/sheets/read`, `/sheets/write`, `/sheets/read-corprr` | Google Sheets |
 | `/sheets/read-encuestas` | Respuestas de las encuestas de satisfacción (ver abajo) |
+| `POST /encuestas/crear` | Crea el formulario de postvisita de una reserva (ver abajo) |
 | `/drive/list`, `/drive/image` | Carpetas y fotos de Google Drive |
 | `/image/generate` | Imágenes con IA (Gemini) |
 | `/visual/video` | Clips de video con IA |
@@ -20,7 +21,7 @@ Además tiene un **cron cada 5 minutos** (Settings → Triggers) que publica lo 
 
 ## Secretos (Settings → Variables and Secrets)
 
-`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `FB_TOKEN`, `SUPABASE_URL`, `SUPABASE_KEY`, la cuenta de servicio de Google y `ENCUESTAS_SHEET_ID` (variable, no secreto: el ID de la hoja de encuestas).
+`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `FB_TOKEN`, `SUPABASE_URL`, `SUPABASE_KEY`, la cuenta de servicio de Google `ENCUESTAS_SHEET_ID` (variable, no secreto: el ID de la hoja de encuestas), y `ENCUESTAS_SCRIPT_URL` y `ENCUESTAS_SCRIPT_CLAVE` (secretos, para crear encuestas; ver abajo).
 
 ## Encuestas de satisfacción (`GET /sheets/read-encuestas`)
 
@@ -46,6 +47,27 @@ Para conectarla:
 2. En Cloudflare → Workers → `earth-park-proxy` → **Settings → Variables**, crea `ENCUESTAS_SHEET_ID` con el ID de la hoja (lo que va entre `/d/` y `/edit` en el enlace).
 
 Si falta la variable, la ruta responde `500` con `{ "error": "Falta la variable ENCUESTAS_SHEET_ID…" }`. Como trae nombres y celulares, solo responde a peticiones del panel (GitHub Pages o `localhost`).
+
+## Crear encuestas de postvisita (`POST /encuestas/crear`)
+
+La pantalla **Postvisita** manda las preguntas de una reserva. El Worker se las pasa a un Apps Script de Google (`servidor/encuestas-apps-script.gs`), que crea el formulario, lo publica, lo conecta a la hoja de respuestas y devuelve:
+
+```json
+{ "url": "https://docs.google.com/forms/…/viewform", "url_editar": "…/edit", "pestaña": "2D1N – Familia Pérez 15 ene", "ya_existia": false }
+```
+
+- Si la reserva ya tenía encuesta, devuelve la misma (`ya_existia: true`): no se crean dos.
+- Solo responde a peticiones desde `https://dan1102yt.github.io` (ni `localhost` ni otras páginas), porque crea archivos en tu Google Drive.
+- Si algo falla, la pantalla muestra el error y deja pegar a mano el enlace de un formulario hecho en Google Forms.
+
+Para conectarlo:
+
+1. Entra a [script.google.com](https://script.google.com) con la cuenta dueña de la hoja de encuestas → **Nuevo proyecto**. Pega todo `servidor/encuestas-apps-script.gs` y guarda.
+2. **Configuración del proyecto** (ícono de engranaje) → **Propiedades de la secuencia de comandos** → agrega `CLAVE` (una frase larga que inventes) y `HOJA_ID` (el ID de la hoja de encuestas, el mismo de `ENCUESTAS_SHEET_ID`).
+3. **Implementar → Nueva implementación** → tipo **Aplicación web**. Ejecutar como: **Yo**. Quién tiene acceso: **Cualquier persona**. Autoriza los permisos que pide y copia la URL que termina en `/exec`.
+4. En Cloudflare → Workers → `earth-park-proxy` → **Settings → Variables and Secrets**, crea dos secretos: `ENCUESTAS_SCRIPT_URL` (la URL `/exec`) y `ENCUESTAS_SCRIPT_CLAVE` (la misma `CLAVE`).
+
+Si cambias el código del Apps Script, usa **Implementar → Administrar implementaciones → Editar → Versión nueva**, para que la URL no cambie.
 
 ## Actualizarlo
 
