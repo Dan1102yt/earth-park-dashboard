@@ -21,7 +21,7 @@ Además tiene un **cron cada 5 minutos** (Settings → Triggers) que publica lo 
 
 ## Secretos (Settings → Variables and Secrets)
 
-`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `FB_TOKEN`, `SUPABASE_URL`, `SUPABASE_KEY`, la cuenta de servicio de Google `ENCUESTAS_SHEET_ID` (variable, no secreto: el ID de la hoja de encuestas), y `ENCUESTAS_SCRIPT_URL` y `ENCUESTAS_SCRIPT_CLAVE` (secretos, para crear encuestas; ver abajo).
+`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `FB_TOKEN`, `SUPABASE_URL`, `SUPABASE_KEY`, la cuenta de servicio de Google, `ENCUESTAS_SHEET_ID` (variable, no secreto: el ID de la hoja de encuestas), y `ENCUESTAS_SCRIPT_URL` y `ENCUESTAS_SCRIPT_CLAVE` (secretos, para crear encuestas; ver abajo).
 
 ## Encuestas de satisfacción (`GET /sheets/read-encuestas`)
 

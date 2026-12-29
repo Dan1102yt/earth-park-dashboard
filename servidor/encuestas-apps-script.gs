@@ -22,22 +22,24 @@ function doPost(e) {
     var hojaId = props.getProperty("HOJA_ID");
     if (!hojaId) return responder({ error: "Falta HOJA_ID en las propiedades del script" });
 
-    // Idempotente: la misma reserva devuelve el mismo formulario
-    var claveReserva = "reserva_" + datos.reserva_id;
-    var guardado = props.getProperty(claveReserva);
-    if (guardado) {
-      var previo = JSON.parse(guardado);
-      try {
-        var f0 = FormApp.openById(previo.form_id);
-        return responder({ url: f0.getPublishedUrl(), url_editar: f0.getEditUrl(), pestaña: previo.pestaña, ya_existia: true });
-      } catch (err) {
-        props.deleteProperty(claveReserva); // lo borraron a mano: se crea de nuevo
-      }
-    }
-
+    // Un pedido a la vez
     var lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try {
+      // Idempotente: la misma reserva devuelve el mismo formulario (se revisa con el candado puesto,
+      // para que un doble clic no cree dos)
+      var claveReserva = "reserva_" + datos.reserva_id;
+      var guardado = props.getProperty(claveReserva);
+      if (guardado) {
+        var previo = JSON.parse(guardado);
+        try {
+          var f0 = FormApp.openById(previo.form_id);
+          return responder({ url: f0.getPublishedUrl(), url_editar: f0.getEditUrl(), pestaña: previo.pestaña, ya_existia: true });
+        } catch (err) {
+          props.deleteProperty(claveReserva); // lo borraron a mano: se crea de nuevo
+        }
+      }
+
       var form = FormApp.create(datos.titulo || datos.pestaña);
       form.setDescription("Tu opinión nos ayuda a cuidar cada detalle de Earth Park. Gracias por tomarte unos minutos. 🌿");
       form.setCollectEmail(false);
