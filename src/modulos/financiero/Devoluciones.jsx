@@ -192,7 +192,7 @@ function FormularioDevolucion({ onSubmit, onCancel, reservas }) {
 
         <div className="flex gap-3 pt-2">
           <button type="submit" disabled={saving}
-            className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white
+            className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-blanco
               font-semibold rounded-lg px-5 py-2.5 text-sm transition">
             {saving ? "Guardando..." : "Enviar solicitud"}
           </button>
@@ -372,7 +372,7 @@ function DetalleModal({ devolucion, onClose, onActualizar, onEditar, esAdmin }) 
                 <div className="flex gap-3 pt-1">
                   <button onClick={guardarEdicion} disabled={savingEdit}
                     className="flex-1 bg-green-600 hover:bg-green-700 disabled:opacity-50
-                      text-white font-semibold rounded-lg py-2 text-sm transition">
+                      text-blanco font-semibold rounded-lg py-2 text-sm transition">
                     {savingEdit ? "Guardando..." : "💾 Guardar"}
                   </button>
                   <button onClick={cancelarEdicion} disabled={savingEdit}
@@ -440,17 +440,17 @@ function DetalleModal({ devolucion, onClose, onActualizar, onEditar, esAdmin }) 
               <div className="flex gap-3">
                 <button onClick={() => accionar("Aprobada")} disabled={saving}
                   className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50
-                    text-white font-semibold rounded-lg py-2 text-sm transition">
+                    text-blanco font-semibold rounded-lg py-2 text-sm transition">
                   {saving ? "..." : "Aprobar"}
                 </button>
                 <button onClick={() => accionar("Pagada")} disabled={saving}
                   className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50
-                    text-white font-semibold rounded-lg py-2 text-sm transition">
+                    text-blanco font-semibold rounded-lg py-2 text-sm transition">
                   {saving ? "..." : "Marcar pagada"}
                 </button>
                 <button onClick={() => accionar("Rechazada")} disabled={saving}
                   className="flex-1 bg-red-700 hover:bg-red-800 disabled:opacity-50
-                    text-white font-semibold rounded-lg py-2 text-sm transition">
+                    text-blanco font-semibold rounded-lg py-2 text-sm transition">
                   {saving ? "..." : "Rechazar"}
                 </button>
               </div>
@@ -482,7 +482,7 @@ function DetalleModal({ devolucion, onClose, onActualizar, onEditar, esAdmin }) 
               </div>
               <button onClick={() => accionar("Pagada")} disabled={saving}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50
-                  text-white font-semibold rounded-lg py-2 text-sm transition">
+                  text-blanco font-semibold rounded-lg py-2 text-sm transition">
                 {saving ? "Guardando..." : "Marcar como pagada"}
               </button>
             </div>
@@ -657,7 +657,7 @@ export default function Devoluciones() {
         {!mostrarForm && (
           <button
             onClick={() => setMostrarForm(true)}
-            className="bg-green-600 hover:bg-green-700 text-white font-semibold
+            className="bg-green-600 hover:bg-green-700 text-blanco font-semibold
               rounded-xl px-4 py-2 text-sm transition"
           >
             + Nueva solicitud

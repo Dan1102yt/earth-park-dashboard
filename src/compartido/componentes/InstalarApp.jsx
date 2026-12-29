@@ -31,7 +31,7 @@ export default function InstalarApp() {
 
   return (
     <div className="fixed left-3 right-3 bottom-24 lg:bottom-6 lg:left-auto lg:right-6 lg:w-80 z-50 flex items-center gap-3 rounded-2xl px-4 py-3 shadow-xl"
-      style={{ background: "rgba(10,30,10,0.96)", border: "1px solid rgba(52,211,153,0.35)" }}>
+      style={{ background: "rgb(var(--hoja) / 0.97)", border: "1px solid rgba(52,211,153,0.35)" }}>
       <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="w-10 h-10 rounded-full" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-white">Instalar Earth Park</p>

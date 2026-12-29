@@ -22,7 +22,7 @@ import { useJuego } from "./useJuego";
 import { misionDeHoy } from "./juego";
 import { IndicadoresJuego, RutaSemana, MisionHoy, NivelAgente, Recompensas } from "./PanelJuego";
 
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 // Accesos a las secciones donde se produce el contenido
 const HERRAMIENTAS = [
   ["/marketing/agente", LayoutGrid, "Carruseles", "Imágenes, historias y estrategia"],
@@ -358,7 +358,7 @@ export default function OficinaPage() {
         <div className="space-y-3 min-w-0">
         <IndicadoresJuego juego={juego} seguidores={seguidores} />
         {/* Oficina */}
-        <div className="rounded-2xl overflow-hidden relative select-none" style={{ ...tarjeta, background: "#0b1a0b" }}>
+        <div className="rounded-2xl overflow-hidden relative select-none tema-fijo" style={{ ...tarjeta, background: "#0b1a0b" }}>
           <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
             <canvas ref={canvasRef} width={W * ESCALA} height={H * ESCALA} className="absolute inset-0 w-full h-full"
               onClick={() => hayReunion && setReunion(true)} />

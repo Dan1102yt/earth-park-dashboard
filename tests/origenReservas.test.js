@@ -127,3 +127,14 @@ describe("lista de tomas", () => {
     expect(normalizarTomas(null)).toEqual([]);
   });
 });
+
+describe("canal Voz a voz", () => {
+  it("va después de Referido y aparece en Ventas por canal", async () => {
+    const { CANALES_VENTA, nombreCanal } = await import("../src/compartido/utilidades/origenReservas");
+    const ids = CANALES_VENTA.map((c) => c.id);
+    expect(ids.indexOf("voz_a_voz")).toBe(ids.indexOf("referido") + 1);
+    expect(nombreCanal("voz_a_voz")).toBe("Voz a voz");
+    const v = ventasPorContenido({ cotizaciones: [{ creado_at: "2026-12-05T10:00:00-05:00", canal: "voz_a_voz", estado: "reservada", totales: { total: 100 } }], mes: "2026-12" });
+    expect(v.porCanal.some((f) => f.nombre === "Voz a voz")).toBe(true);
+  });
+});

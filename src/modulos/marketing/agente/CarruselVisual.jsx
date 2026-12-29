@@ -10,7 +10,7 @@ import {
   obtenerCategorias, obtenerFotos, obtenerTodasLasFotos, urlsFoto, buscarCategoria, generarImagenIA,
 } from "./fotosCarrusel";
 
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function cargarFoto(foto) {

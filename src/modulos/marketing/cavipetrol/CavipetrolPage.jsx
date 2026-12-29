@@ -14,7 +14,7 @@ import {
 } from "./piezas";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 const campo = "w-full bg-black/40 border border-emerald-900/50 rounded-lg text-white text-sm px-3 py-2";
 const RUTA_LOGO = "marca/cavipetrol-aliados.png";
 
@@ -171,13 +171,13 @@ Responde SOLO JSON: {"aprobada":true|false,"se_entiende_en_3s":true|false,"ortog
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-4 items-start">
         {/* Vista previa */}
         <div className="space-y-2 lg:sticky lg:top-4">
-          <div className="rounded-2xl p-3 flex justify-center" style={{ ...tarjeta, background: "#0b1a0b" }}>
+          <div className="rounded-2xl p-3 flex justify-center tema-fijo" style={{ ...tarjeta, background: "#0b1a0b" }}>
             <canvas ref={canvasRef} className="rounded-lg shadow-lg"
               style={{ width: p.formato === "banner" ? "100%" : `min(100%, calc(70dvh * ${F.w} / ${F.h}))`, aspectRatio: `${F.w} / ${F.h}` }} />
           </div>
           <div className="flex flex-wrap gap-2 justify-center">
             <button onClick={() => setZona((z) => !z)} className={chip(zona)}>{zona ? "Ocultar" : "Ver"} zona segura</button>
-            <button onClick={descargar} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-white"><Download className="w-3.5 h-3.5" /> Descargar JPG</button>
+            <button onClick={descargar} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 text-blanco"><Download className="w-3.5 h-3.5" /> Descargar JPG</button>
             <button onClick={guardar} disabled={guardando} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-lime-400 text-emerald-950 disabled:opacity-50">
               {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Guardar para el lunes
             </button>
@@ -197,7 +197,7 @@ Responde SOLO JSON: {"aprobada":true|false,"se_entiende_en_3s":true|false,"ortog
               </select>
               <label className="flex items-center gap-1 text-xs text-gray-300"><input type="checkbox" checked={p.mariposas} onChange={(e) => cambiar({ mariposas: e.target.checked })} className="accent-lime-400" /> Mariposas EP</label>
               <select value={p.plan} onChange={(e) => cambiar({ plan: e.target.value, incluye: (INCLUYE_CORTO[e.target.value] || []).join("\n") })} className={`${campo} !w-auto ml-auto`}>
-                {Object.keys(PLANES).map((id) => <option key={id} value={id}>{nombrePlan(id)}</option>)}
+                {Object.keys(PLANES).filter((id) => !PLANES[id].por_habitacion).map((id) => <option key={id} value={id}>{nombrePlan(id)}</option>)}
               </select>
             </div>
           </div>

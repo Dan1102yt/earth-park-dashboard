@@ -1,7 +1,7 @@
 export const PLANES = {
   "2D1N": {
     nombre: "Conoce y descansa en Macanal",
-    precio_por_persona: 340000,
+    precio_por_persona: 543000,
     descripcion: "Escapada al corazón del Valle de Tenza",
     incluye: [
       { item: "Desayuno Earth Park", cantidad: 2, costo_unit: 7390 },
@@ -19,7 +19,7 @@ export const PLANES = {
   },
   "3D2N": {
     nombre: "Tesoros del Valle de Tenza",
-    precio_por_persona: 870000,
+    precio_por_persona: 954000,
     descripcion: "Un viaje que trasciende lo turístico",
     incluye: [
       { item: "Desayuno Earth Park", cantidad: 3, costo_unit: 7390 },
@@ -79,6 +79,19 @@ export const PLANES = {
     costo_operativo: 15000,
     paga_guia: true,
     notas: "Menores de 5 años no pagan. No incluye transporte"
+  },
+  // Hospedaje solo (sin actividades). Se cobra por habitación y por noche (habitacionesConfig.js);
+  // la reserva guarda el total de la cotización en precio_total_manual.
+  "noche_desayuno": {
+    nombre: "Noche con desayuno",
+    por_habitacion: true,
+    precio_por_persona: 0,
+    descripcion: "Hospedaje en Earth Park con desayuno incluido",
+    noches: 1,
+    dias: 2,
+    incluye: [],
+    costo_operativo: 0,
+    notas: "Tarifa por habitación y por noche. Llegada desde las 3 p. m., salida hasta la 1 p. m."
   }
 };
 

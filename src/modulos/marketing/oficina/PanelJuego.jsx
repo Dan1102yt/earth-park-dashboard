@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Lock, Gift } from "lucide-react";
 import { RECOMPENSAS } from "./juego";
 
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 const Titulo = ({ children, extra }) => (
   <div className="flex items-center justify-between mb-2.5">
     <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">{children}</p>

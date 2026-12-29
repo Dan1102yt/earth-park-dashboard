@@ -23,7 +23,7 @@ import {
 } from "./visuales";
 
 const MODEL = MODELO_CLAUDE;
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 const campo = "block w-full min-w-0 rounded-lg bg-black/30 border border-emerald-900/50 px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-emerald-600";
 const usd = (v) => `US$${(v || 0).toFixed(2)}`;
 const leer = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -133,7 +133,7 @@ function Reproductor({ guion, pista }) {
       <canvas ref={canvasRef} width={ANCHO} height={ALTO} className="mx-auto block rounded-2xl border border-emerald-900/50 bg-black"
         style={{ width: "min(100%, calc(80dvh * 9 / 16), 460px)", aspectRatio: "9 / 16" }} />
       <div className="flex items-center gap-2 mx-auto" style={{ width: "min(100%, calc(80dvh * 9 / 16), 460px)" }}>
-        <button onClick={() => setReproduciendo((r) => !r)} className="p-2 rounded-lg text-white bg-emerald-700/70">
+        <button onClick={() => setReproduciendo((r) => !r)} className="p-2 rounded-lg text-blanco bg-emerald-700/70">
           {reproduciendo ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
         </button>
         <button onClick={() => buscar(0)} className="p-2 rounded-lg text-gray-300 border border-emerald-900/50"><RotateCcw className="w-4 h-4" /></button>
@@ -662,7 +662,7 @@ export default function CinePage() {
             ) : video ? (
               <div className="flex gap-2 justify-center flex-wrap">
                 {navigator.canShare && <button onClick={compartir} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-950 bg-emerald-400"><Share2 className="w-3.5 h-3.5" /> Guardar / Compartir</button>}
-                <button onClick={descargar} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-700"><Download className="w-3.5 h-3.5" /> Descargar {video.extension.toUpperCase()}</button>
+                <button onClick={descargar} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-blanco bg-emerald-700"><Download className="w-3.5 h-3.5" /> Descargar {video.extension.toUpperCase()}</button>
                 <button onClick={exportar} className="px-3 py-2 rounded-lg text-xs text-gray-300 border border-emerald-900/50">Volver a exportar</button>
                 {(
                   <button onClick={enviarLu} disabled={envio?.cargando} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-emerald-950 bg-lime-300 disabled:opacity-50">
@@ -735,7 +735,7 @@ export default function CinePage() {
                           <span className="flex items-center gap-1">
                           {quitando === i ? (
                             <span className="flex items-center gap-1 text-[10px]">
-                              <button onClick={() => quitarEscena(i)} className="px-1.5 py-0.5 rounded bg-red-500 text-white font-semibold">Quitar</button>
+                              <button onClick={() => quitarEscena(i)} className="px-1.5 py-0.5 rounded bg-red-500 text-blanco font-semibold">Quitar</button>
                               <button onClick={() => setQuitando(null)} className="text-gray-400 px-1">No</button>
                             </span>
                           ) : crudo.escenas.length > 2 && (

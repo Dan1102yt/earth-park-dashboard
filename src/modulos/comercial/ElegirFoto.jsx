@@ -35,7 +35,7 @@ export default function ElegirFoto({ titulo, onElegir: alElegir, onCerrar }) {
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/75 flex items-stretch sm:items-center justify-center sm:p-6" onClick={onCerrar}>
       <div className="w-full sm:max-w-3xl h-[100dvh] sm:h-[85vh] flex flex-col sm:rounded-2xl p-4 gap-3 safe-area-top safe-area-bottom"
-        style={{ background: "#0b1f0b", border: "1px solid rgba(77,142,30,0.35)" }} onClick={(e) => e.stopPropagation()}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <p className="text-base font-bold text-white">{titulo}</p>
           <button onClick={onCerrar} className="text-gray-300 p-2 -m-2" aria-label="Cerrar"><X className="w-6 h-6" /></button>

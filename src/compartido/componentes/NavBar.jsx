@@ -3,10 +3,11 @@ import { Link, useLocation } from "react-router-dom";
 import { useReservas } from "../contexto/ReservasContext";
 import { useAuth } from "../contexto/AuthContext";
 import SyncButton from "./SyncButton";
+import BotonTema from "./BotonTema";
 import {
-  PlusCircle,
   CalendarDays,
   ChefHat,
+  HeartHandshake,
   BedDouble,
   TrendingUp,
   Bot,
@@ -53,10 +54,10 @@ const LOGO_URL = `${import.meta.env.BASE_URL}logo-earth-park.png`;
 const GRUPOS = [
   { titulo: "Operación", items: [
     { path: "/reservas",     label: "Reservas",     icon: CalendarDays },
-    { path: "/nueva",        label: "Nueva",        icon: PlusCircle   },
     { path: "/cocina",       label: "Cocina",       icon: ChefHat      },
     { path: "/hospedaje",    label: "Hospedaje",    icon: BedDouble    },
     { path: "/encuestas",    label: "Encuestas",    icon: ClipboardCheck },
+    { path: "/postvisita",   label: "Postvisita",   icon: HeartHandshake },
   ] },
   { titulo: "Ventas", items: [
     { path: "/cotizaciones", label: "Cotizaciones", icon: FileSignature },
@@ -76,7 +77,7 @@ const GRUPOS = [
 const tabs = GRUPOS.flatMap((g) => g.items);
 
 // En el celular: 4 accesos fijos + "Más" (el resto en una hoja que sube desde abajo)
-const PRINCIPALES = ["/reservas", "/nueva", "/marketing", "/financiero"];
+const PRINCIPALES = ["/reservas", "/cotizaciones", "/marketing", "/financiero"];
 const HERRAMIENTAS_MARKETING = [
   { path: "/marketing/agente", label: "Carruseles", icon: LayoutGrid },
   { path: "/marketing/cine", label: "Reels con IA", icon: Clapperboard },
@@ -187,9 +188,7 @@ export default function NavBar() {
         {/* Footer */}
         <div className="px-6 py-4 border-t border-gray-800/50">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] text-gray-600">
-              Macanal, Boyacá 🇨🇴
-            </p>
+            <BotonTema />
             <div className="flex items-center gap-1">
               <a
                 href="https://www.instagram.com/earthpark.co"
@@ -216,7 +215,7 @@ export default function NavBar() {
         {/* Usuario logueado */}
         <div className="flex items-center gap-3 px-4 py-3 border-t border-green-900/50">
           <div className="w-8 h-8 rounded-full bg-green-700 flex items-center justify-center
-            text-white text-sm font-bold flex-shrink-0">
+            text-blanco text-sm font-bold flex-shrink-0">
             {usuario?.nombre?.[0] || "?"}
           </div>
           <div className="flex-1 min-w-0">
@@ -252,6 +251,7 @@ export default function NavBar() {
         </Link>
         <div className="ml-auto flex items-center gap-2 flex-shrink-0">
           <SyncButton compacto />
+          <BotonTema compacto />
           {usuario && (
             <button
               onClick={logout}
@@ -300,7 +300,7 @@ export default function NavBar() {
                 <div className="relative">
                   <Icon className="w-6 h-6" />
                   {tab.path === "/reservas" && reservasCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 bg-emerald-500 text-white text-[9px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-2.5 bg-emerald-500 text-blanco text-[9px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
                       {reservasCount}
                     </span>
                   )}
@@ -321,7 +321,7 @@ export default function NavBar() {
       {mas && (
         <div className="lg:hidden fixed inset-0 z-30 bg-black/60" onClick={() => setMas(false)}>
           <div className="absolute left-0 right-0 bottom-0 rounded-t-3xl px-4 pt-3 pb-24 space-y-4"
-            style={{ background: "#071407", borderTop: "1px solid rgba(77,142,30,0.35)" }} onClick={(e) => e.stopPropagation()}>
+            style={{ background: "rgb(var(--hoja))", borderTop: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <span className="w-10 h-1 rounded-full bg-white/20 mx-auto" />
               <button onClick={() => setMas(false)} className="absolute right-4 top-3 text-gray-400 p-1"><X className="w-5 h-5" /></button>

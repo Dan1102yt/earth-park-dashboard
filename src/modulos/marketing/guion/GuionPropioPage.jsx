@@ -404,7 +404,7 @@ export default function GuionPropioPage() {
                         {m.tipo === "video" ? (
                           <button onClick={() => setRecortando({ escena: i, k, medio: m })} className="w-full h-full block" title="Elegir el tramo">
                             <video src={urlVideo(m.ref) ? `${urlVideo(m.ref)}#t=${m.inicio}` : undefined} muted playsInline preload="metadata" className="w-full h-full object-cover bg-black" />
-                            <span className="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] text-white flex items-center justify-center gap-1 py-0.5">
+                            <span className="absolute bottom-0 inset-x-0 bg-negro/70 text-[10px] text-blanco flex items-center justify-center gap-1 py-0.5">
                               <Scissors className="w-2.5 h-2.5" /> {aReloj(m.inicio)}–{aReloj(m.inicio + necesita)}
                             </span>
                           </button>
@@ -545,7 +545,7 @@ function PegarGuion({ ocupado, onListo, onCerrar }) {
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/75 flex items-stretch sm:items-center justify-center sm:p-6" onClick={onCerrar}>
       <div className="w-full sm:max-w-2xl h-[100dvh] sm:h-auto flex flex-col sm:rounded-2xl p-4 gap-3 safe-area-top safe-area-bottom"
-        style={{ background: "#0b1f0b", border: "1px solid rgba(77,142,30,0.35)" }} onClick={(e) => e.stopPropagation()}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between items-start">
           <div>
             <p className="text-base font-bold text-white">Pegar un guion</p>
@@ -589,7 +589,7 @@ function RecortarVideo({ medio, video, necesita, escena, onGuardar, onCerrar }) 
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/80 flex items-stretch sm:items-center justify-center sm:p-6" onClick={onCerrar}>
       <div className="w-full sm:max-w-xl h-[100dvh] sm:h-auto overflow-y-auto flex flex-col sm:rounded-2xl p-4 gap-3 safe-area-top safe-area-bottom"
-        style={{ background: "#0b1f0b", border: "1px solid rgba(77,142,30,0.35)" }} onClick={(e) => e.stopPropagation()}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between items-start gap-3">
           <div>
             <p className="text-base font-bold text-white">Tramo del video · escena {escena + 1}</p>
@@ -626,7 +626,7 @@ function ElegirVideo({ escena, onDrive, onArchivo, onCerrar }) {
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/75 flex items-stretch sm:items-center justify-center sm:p-6" onClick={onCerrar}>
       <div className="w-full sm:max-w-3xl h-[100dvh] sm:h-[85vh] flex flex-col sm:rounded-2xl p-4 gap-3 safe-area-top safe-area-bottom"
-        style={{ background: "#0b1f0b", border: "1px solid rgba(77,142,30,0.35)" }} onClick={(e) => e.stopPropagation()}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-base font-bold text-white">Video para la escena {escena + 1}</p>

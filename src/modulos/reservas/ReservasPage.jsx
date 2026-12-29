@@ -13,6 +13,9 @@ import Badge from "../../compartido/componentes/Badge";
 import ConfirmDialog from "../../compartido/componentes/ConfirmDialog";
 import EmptyState from "../../compartido/componentes/EmptyState";
 import ImportarDatos from "../../compartido/componentes/ImportarDatos";
+import EditarReserva from "./EditarReserva";
+import { nombreHabitacion } from "../../configuracion/habitacionesConfig";
+import { nombreCanal } from "../../compartido/utilidades/origenReservas";
 import { MODELO_CLAUDE } from "../../configuracion/modelosIA";
 import {
   CalendarDays,
@@ -21,6 +24,7 @@ import {
   ChevronRight,
   X,
   ChefHat,
+  HeartHandshake,
   BedDouble,
   Trash2,
   PlusCircle,
@@ -48,7 +52,7 @@ const estadoMap = {
 
 const CATEGORIAS_EGRESO = [
   "cocina", "desayuno", "cena", "bebida", "evento",
-  "transporte", "guía", "mantenimiento", "insumos", "otro",
+  "transporte", "guía", "alojamiento", "mantenimiento", "insumos", "otro",
 ];
 
 const emptyEgreso = {
@@ -70,6 +74,7 @@ export default function ReservasPage() {
   });
   const [selectedReserva, setSelectedReserva] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [editando, setEditando] = useState(false);
 
   // ── Egreso inline form state ──
   const [showEgresoForm, setShowEgresoForm] = useState(false);
@@ -334,9 +339,9 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
         title="Reservas"
         subtitle={`${filteredReservas.length} reserva${filteredReservas.length !== 1 ? "s" : ""} en ${MONTHS_ES[month - 1]} ${year}`}
         action={
-          <button onClick={() => navigate("/nueva")} className="btn-primary flex items-center gap-2 text-sm">
+          <button onClick={() => navigate("/cotizaciones?nueva=1")} className="btn-primary flex items-center gap-2 text-sm">
             <PlusCircle className="w-4 h-4" />
-            Nueva Reserva
+            Nueva cotización
           </button>
         }
       />
@@ -421,7 +426,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                 icon={CalendarDays}
                 title="Sin reservas"
                 message={`No hay reservas para ${MONTHS_ES[month - 1]} ${year}`}
-                action={{ label: "Crear reserva", onClick: () => navigate("/nueva") }}
+                action={{ label: "Nueva cotización", onClick: () => navigate("/cotizaciones?nueva=1") }}
               />
             ) : (
               <div className="overflow-x-auto">
@@ -458,7 +463,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                           </td>
                           <td>
                             <div className="flex items-center gap-1">
-                              <Badge variant="info">{r.plan}</Badge>
+                              <Badge variant="info">{r.plan === "noche_desayuno" ? "Noche con desayuno" : r.plan}</Badge>
                               {isHist && <Badge variant="pending">CSV</Badge>}
                             </div>
                           </td>
@@ -508,8 +513,26 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Plan</span>
-                  <Badge variant="info">{selectedReserva.plan}</Badge>
+                  <Badge variant="info">{selectedReserva.plan === "noche_desayuno" ? "Noche con desayuno" : selectedReserva.plan}</Badge>
                 </div>
+                {selectedReserva.habitaciones?.length > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-gray-500">Habitaciones</span>
+                    <span className="text-gray-300 text-right">{selectedReserva.habitaciones.map((h) => `${nombreHabitacion(h.id)} (${(h.pagan || 0) + (h.menores5 || 0)})`).join(", ")}</span>
+                  </div>
+                )}
+                {(selectedReserva.n_hamburguesa > 0 || selectedReserva.n_pechuga > 0) && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Cenas</span>
+                    <span className="text-gray-300">{selectedReserva.n_hamburguesa || 0} hamburguesa · {selectedReserva.n_pechuga || 0} pechuga</span>
+                  </div>
+                )}
+                {selectedReserva.canal && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Canal</span>
+                    <span className="text-gray-300">{nombreCanal(selectedReserva.canal)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-gray-500">Personas</span>
                   <span className="text-gray-300 flex items-center gap-1">
@@ -864,6 +887,20 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
               {/* Actions */}
               <div className="border-t border-gray-800/50 pt-4 space-y-2">
                 <button
+                  onClick={() => setEditando(true)}
+                  className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Editar
+                </button>
+                <button
+                  onClick={() => navigate(`/postvisita?reserva_id=${selectedReserva.reserva_id}`)}
+                  className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
+                >
+                  <HeartHandshake className="w-4 h-4" />
+                  Postvisita
+                </button>
+                <button
                   onClick={() => navigate(`/cocina?reserva_id=${selectedReserva.reserva_id}`)}
                   className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
                 >
@@ -894,6 +931,11 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
           )}
         </div>
       </div>
+
+      {editando && selectedReserva && (
+        <EditarReserva reserva={selectedReserva} onCerrar={() => setEditando(false)}
+          onGuardar={(r) => { dispatch({ type: "UPDATE_RESERVA", payload: r }); setSelectedReserva(r); setEditando(false); }} />
+      )}
 
       <ConfirmDialog
         isOpen={!!confirmDelete}

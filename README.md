@@ -21,6 +21,7 @@ earth-park-dashboard/
 ├─ servidor/            ← el servidor en Cloudflare (Worker)
 ├─ base-de-datos/       ← tablas de Supabase, numeradas en el orden en que se crearon
 ├─ docs/                ← guías paso a paso
+├─ scripts/             ← utilidades para programar (genera los colores del modo claro y oscuro)
 ├─ public/              ← íconos, logo, fotos de las cotizaciones (cotizacion/) y archivos que se publican tal cual
 └─ tests/               ← pruebas automáticas
 ```
@@ -59,11 +60,13 @@ Los planes y precios **no** se escriben en `marca.md`. Salen solos de `src/confi
 
 | Carpeta | Pantalla | Para qué |
 |---|---|---|
-| `reservas/` | Nueva reserva, Reservas | Crear y gestionar reservas |
+| `reservas/` | Reservas | Gestionar reservas (cada una nace de una cotización) |
 | `cocina/` | Cocina | Lista de compras y menú según las reservas |
-| `hospedaje/` | Hospedaje | Ocupación de las cabañas |
+| `hospedaje/` | Hospedaje | Ocupación de cada habitación por noche |
 | `financiero/` | Financiero, Informe, Devoluciones | Ingresos, egresos, márgenes, informe mensual |
 | `comercial/` | Cotizaciones, Precios | Catálogo de precios y costos, planes, descuentos y propuestas en PDF para el cliente |
+| `encuestas/` | Encuestas | Resultados de las encuestas de satisfacción |
+| `postvisita/` | Postvisita | Qué hacer con cada grupo después de su visita: encuesta, mensajes, llamadas e informe (ver `docs/postvisita.md`) |
 | `asistente/` | Asistente | Chat con IA sobre el negocio |
 | `marketing/` | Marketing | Todo el marketing con IA (ver abajo) |
 
@@ -89,7 +92,7 @@ Los planes y precios **no** se escriben en `marca.md`. Salen solos de `src/confi
 | `servicios/` | Conexión con Google Drive |
 | `lib/` | Conexión con Supabase |
 | `hooks/` | Sincronización con Google Sheets |
-| `utilidades/` | Cálculos: insumos, hospedaje, validaciones, formato de pesos |
+| `utilidades/` | Cálculos: insumos, hospedaje, validaciones, formato de pesos, tema claro u oscuro |
 
 ---
 
@@ -106,6 +109,7 @@ Celular / PC  ──►  App (GitHub Pages)
 
 - Las **claves secretas** (API keys, tokens) viven **solo** en Cloudflare y en GitHub (Settings → Secrets). Nunca van en el código.
 - El **Worker** revisa cada 5 minutos si hay publicaciones programadas y las sube a Instagram.
+- **Modo claro y oscuro:** la app abre en modo claro; el botón de sol y luna (abajo en el menú del PC, arriba en el celular) cambia el tema y lo recuerda en ese equipo. Los colores salen de variables CSS (`src/estilos/colores.css` y `src/index.css`). El PDF de la cotización y el informe mensual siempre se ven igual (clase `tema-fijo`).
 
 ---
 
@@ -119,6 +123,8 @@ Celular / PC  ──►  App (GitHub Pages)
 | Cambiar el tono o las reglas de los agentes | Editar `cerebro/marca.md` |
 | Cambiar precios de cotizaciones | Pantalla **Precios** del panel (se guarda en Supabase) |
 | Cambiar precios o planes de reservas | Editar `src/configuracion/planesConfig.js` |
+| Cambiar precios de las habitaciones | Pantalla **Precios → Habitaciones** (los valores de base están en `src/configuracion/habitacionesConfig.js`) |
+| Cambiar los colores del modo claro u oscuro | Editar `scripts/generar-colores.cjs` y correr `node scripts/generar-colores.cjs` (escribe `src/estilos/colores.css`) |
 | Crear una tabla nueva en Supabase | Agregar `base-de-datos/09_nombre.sql` y correrlo en Supabase → SQL Editor |
 | Actualizar el servidor | Copiar `servidor/worker.js` en Cloudflare → Worker → Edit code → Deploy |
 

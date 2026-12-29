@@ -15,7 +15,7 @@ import { listarVoces, generarVoz, construirPista, contextoAudio } from "./voz";
 import { GUION_EJEMPLO } from "./ejemplo";
 
 const MODEL = MODELO_CLAUDE;
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 const campo = "block w-full min-w-0 rounded-lg bg-black/30 border border-emerald-900/50 px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-emerald-600";
 
 const IDEAS = [
@@ -108,7 +108,7 @@ function Reproductor({ guion, pista }) {
       <canvas ref={canvasRef} width={ANCHO} height={ALTO}
         className="mx-auto block rounded-2xl border border-emerald-900/50 bg-black" style={{ width: "min(100%, calc(80dvh * 9 / 16), 460px)", aspectRatio: "9 / 16" }} />
       <div className="flex items-center gap-2 mx-auto" style={{ width: "min(100%, calc(80dvh * 9 / 16), 460px)" }}>
-        <button onClick={() => setReproduciendo((r) => !r)} className="p-2 rounded-lg text-white bg-emerald-700/70">
+        <button onClick={() => setReproduciendo((r) => !r)} className="p-2 rounded-lg text-blanco bg-emerald-700/70">
           {reproduciendo ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
         </button>
         <button onClick={() => buscar(0)} className="p-2 rounded-lg text-gray-300 border border-emerald-900/50"><RotateCcw className="w-4 h-4" /></button>
@@ -404,7 +404,7 @@ export default function AnimadoPage() {
                     <Share2 className="w-3.5 h-3.5" /> Guardar / Compartir
                   </button>
                 )}
-                <button onClick={descargar} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-700">
+                <button onClick={descargar} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-blanco bg-emerald-700">
                   <Download className="w-3.5 h-3.5" /> Descargar {video.extension.toUpperCase()}
                 </button>
                 <button onClick={exportar} className="px-3 py-2 rounded-lg text-xs text-gray-300 border border-emerald-900/50">Volver a exportar</button>

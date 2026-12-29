@@ -57,7 +57,7 @@ export function PreciosProvider({ children }) {
   }, [cargar]);
 
   if (!listo) {
-    return <div className="min-h-screen flex items-center justify-center" style={{ background: "#071a07" }}><span className="text-green-400 text-lg">Cargando precios…</span></div>;
+    return <div className="min-h-screen flex items-center justify-center" style={{ background: "rgb(var(--fondo))" }}><span className="text-green-400 text-lg">Cargando precios…</span></div>;
   }
   return <PreciosContext.Provider value={{ filas, error, version, guardar, restablecer, recargar: cargar }}>{children}</PreciosContext.Provider>;
 }

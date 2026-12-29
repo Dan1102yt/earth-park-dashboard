@@ -7,7 +7,7 @@ const CACHE = "earthpark_v1";           // copia de respaldo (y origen de la mig
 const MIGRADO = "ep_migrado_nube_v1";   // este equipo ya subió a la nube lo que tenía guardado
 const initialState = { reservas: [], egresos: [] };
 
-function reducer(state, action) {
+export function reducer(state, action) {
   switch (action.type) {
     case "ADD_RESERVA":
       return { ...state, reservas: [...state.reservas, action.payload] };
@@ -210,7 +210,7 @@ export function ReservasProvider({ children }) {
   }, [state, nube.cargando]);
 
   if (nube.cargando) {
-    return <div className="min-h-screen flex items-center justify-center" style={{ background: "#071a07" }}><span className="text-green-400 text-lg">Cargando reservas…</span></div>;
+    return <div className="min-h-screen flex items-center justify-center" style={{ background: "rgb(var(--fondo))" }}><span className="text-green-400 text-lg">Cargando reservas…</span></div>;
   }
   return <ReservasContext.Provider value={{ state, dispatch, nube }}>{children}</ReservasContext.Provider>;
 }

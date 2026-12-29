@@ -5,12 +5,13 @@ import { Save, Plus, Trash2, ImageIcon, Upload } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import PageHeader from "../../compartido/componentes/PageHeader";
 import { cargarCatalogo, cargarPlanes, cargarDescuentos, guardarCatalogo, guardarPlan, guardarDescuento, borrarCatalogo, urlFoto, cargarEmpresa, guardarEmpresa, subirLogo } from "./datos";
-import { completarEmpresa, CANALES, iconoGenerico } from "./empresa";
+import { completarEmpresa, CANALES, iconoGenerico, ENLACES_POSTVISITA } from "./empresa";
 import { pesos, UNIDADES, CODIGO_GUIA } from "./calculo";
 import ElegirFoto from "./ElegirFoto";
 import { usePrecios } from "../../compartido/contexto/PreciosContext";
 import { valorActual, valorPorDefecto } from "../../configuracion/parametros";
 import { topeDe, TOPE_COSTO_RESERVA } from "../../compartido/utilidades/origenReservas";
+import { listaHabitaciones, capacidadTotal, precioAdicional } from "../../configuracion/habitacionesConfig";
 import { cargarProductos, guardarProducto, borrarProducto } from "../tienda/datos";
 
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-lg px-2.5 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
@@ -40,7 +41,7 @@ export default function PreciosPage() {
     <div className="max-w-5xl mx-auto">
       <PageHeader title="Precios" subtitle="Un solo lugar para los precios. Cambiarlos aquí no altera cotizaciones ya hechas." />
       <div className="flex gap-2 mb-4 overflow-x-auto">
-        {[["actividades", "Actividades"], ["planes", "Planes"], ["reservas", "Reservas y costos"], ["tienda", "Tienda"], ["descuentos", "Descuentos"], ["empresa", "Empresa"]].map(([k, v]) => (
+        {[["actividades", "Actividades"], ["planes", "Planes"], ["habitaciones", "Habitaciones"], ["reservas", "Reservas y costos"], ["tienda", "Tienda"], ["descuentos", "Descuentos"], ["empresa", "Empresa"]].map(([k, v]) => (
           <button key={k} onClick={() => setPestana(k)}
             className={`text-sm px-4 py-2 rounded-full border ${pestana === k ? "border-lime-400 text-lime-300 bg-lime-400/10" : "border-white/10 text-gray-400"}`}>{v}</button>
         ))}
@@ -70,6 +71,7 @@ export default function PreciosPage() {
             avisar(`${g.nombre} (${g.subtitulo}): guardado`);
           })} />
       ))}
+      {pestana === "habitaciones" && <Habitaciones usuario={usuario} onAviso={avisar} onError={setError} />}
       {pestana === "reservas" && <ReservasYCostos usuario={usuario} onAviso={avisar} onError={setError} />}
       {pestana === "tienda" && <ProductosTienda usuario={usuario} onAviso={avisar} onError={setError} />}
       {pestana === "empresa" && <Empresa onAviso={avisar} onError={setError} />}
@@ -164,7 +166,7 @@ function PlanEditor({ plan, catalogo, onGuardar }) {
   const Mini = ({ r, et, onClick }) => (
     <button onClick={onClick} className="relative rounded-lg overflow-hidden border border-emerald-900/60 aspect-[4/3] bg-black/30">
       {r ? <img src={urlFoto(r)} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-gray-500 m-auto" />}
-      <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[10px] text-white py-0.5 px-1.5 text-left">{et}</span>
+      <span className="absolute bottom-0 inset-x-0 bg-negro/60 text-[10px] text-blanco py-0.5 px-1.5 text-left">{et}</span>
     </button>
   );
 
@@ -300,6 +302,17 @@ function Empresa({ onAviso, onError }) {
         </div>
         <p className="text-xs text-gray-500 mt-3">Toca cada cuadro para subir el logo oficial (PNG con fondo transparente). Mientras no lo subas, sale un ícono genérico.</p>
       </section>
+      <section className="glass-card p-4 sm:p-5">
+        <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-1">Postvisita: enlaces del agradecimiento</h2>
+        <p className="text-xs text-gray-500 mb-3">Van en el mensaje de agradecimiento después de cada visita. No salen en la propuesta. Pega el enlace completo (https://…).</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {ENLACES_POSTVISITA.map((c) => (
+            <label key={c.clave} className="block"><span className="text-xs text-gray-400">{c.nombre}</span>
+              <input className={campo} inputMode="url" value={e.postvisita[c.clave] || ""} placeholder="https://"
+                onChange={(x) => setE({ ...e, postvisita: { ...e.postvisita, [c.clave]: x.target.value } })} /></label>
+          ))}
+        </div>
+      </section>
       {cambio && <button onClick={guardar} className="btn-primary flex items-center gap-2"><Save className="w-4 h-4" /> Guardar datos de la empresa</button>}
     </div>
   );
@@ -372,7 +385,7 @@ function FilaProducto({ item, nueva, onGuardar, onBorrar }) {
 // Precios y costos que usan Reservas, Financiero y Cocina. Se guardan en Supabase (tabla parametros):
 // cambiarlos aquí los cambia en todos los equipos. Lo que no se toque usa el valor por defecto del código.
 const NOMBRES_PLAN = { visita: "Pasadía Earth Park", vive_earth_park: "Vive Earth Park", "2D1N": "2 días / 1 noche", "3D2N": "3 días / 2 noches" };
-const NOMBRES_PRECIO = { experiencias: "Experiencias (por persona)", alimentacion: "Alimentación (por persona)", alojamiento: "Alojamiento (por persona, noche)", guia_2D1N: "Guía 2D/1N (por noche)", guia_3D2N: "Guía 3D/2N (por noche)", externo_noche: "Alojamiento externo (noche)" };
+const NOMBRES_PRECIO = { experiencias: "Experiencias (por persona)", alimentacion: "Alimentación (por persona)", alojamiento: "Alojamiento por persona, noche (solo reservas antiguas)", guia_2D1N: "Guía 2D/1N (por noche)", guia_3D2N: "Guía 3D/2N (por noche)", externo_noche: "Alojamiento externo (noche)" };
 const NOMBRES_CAT = { GASTRONOMIA: "Gastronomía", AGENCIA_TURISMO: "Agencia de turismo", ENTRADAS: "Entradas", ARTESANIA: "Artesanía", HOTELERIA: "Hotelería" };
 
 function Num({ label, value, onChange, placeholder, cambiado }) {
@@ -383,6 +396,76 @@ function Num({ label, value, onChange, placeholder, cambiado }) {
         onChange={(e) => onChange(e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0))}
         className={`${campo} text-right ${cambiado ? "!border-lime-400/70" : ""}`} />
     </label>
+  );
+}
+
+// Habitaciones: tarifa por pareja y por noche (con desayuno), capacidad y costo. Se guardan en parametros → "habitaciones".
+function Habitaciones({ usuario, onAviso, onError }) {
+  const { filas, guardar, restablecer, version } = usePrecios();
+  const [cfg, setCfg] = useState(valorActual("habitaciones"));
+  useEffect(() => { setCfg(valorActual("habitaciones")); }, [version]);
+  const base = valorPorDefecto("habitaciones");
+  const quien = usuario?.nombre || usuario?.username;
+  const run = (fn, ok) => async () => { onError(""); try { await fn(); onAviso(ok); } catch (e) { onError(e.message); } };
+  const setHab = (id, k, v) => setCfg((c) => ({ ...c, habitaciones: { ...c.habitaciones, [id]: { ...c.habitaciones[id], [k]: v } } }));
+  const setAd = (k, v) => setCfg((c) => ({ ...c, adicional: { ...c.adicional, [k]: v } }));
+  const lista = listaHabitaciones(cfg);
+  const capacidad = capacidadTotal(cfg);
+  const adicional = precioAdicional(cfg);
+  const guardarTodo = () => {
+    const habitaciones = {};
+    for (const h of lista) habitaciones[h.id] = { precio_pareja: h.precio_pareja ?? 0, capacidad: h.capacidad ?? 0, activa: h.activa !== false, costo: h.costo ?? null };
+    return guardar("habitaciones", { habitaciones, adicional: { hospedaje: cfg.adicional.hospedaje ?? 0, desayuno: cfg.adicional.desayuno ?? 0, costo: cfg.adicional.costo ?? null } }, quien);
+  };
+  const FaltaCosto = ({ v }) => (v == null ? <span className="text-[11px] text-amber-300">falta el costo</span> : null);
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-gray-400">
+        Tarifa por habitación y por noche, con desayuno. El precio de pareja cubre a las 2 primeras personas que pagan; cada persona adicional suma {pesos(adicional)} la noche.
+        Una persona sola paga la tarifa de pareja. Los menores de 5 no pagan, pero ocupan cupo. Capacidad total: <b className="text-lime-300">{capacidad} personas</b>.
+        Cambiar estos valores no altera cotizaciones ya hechas.
+      </p>
+      <section className="glass-card p-4 space-y-3">
+        {lista.map((h) => {
+          const b = base.habitaciones[h.id] || {};
+          return (
+            <div key={h.id} className="grid grid-cols-2 sm:grid-cols-[1.3fr_1fr_80px_1fr_auto] gap-2 items-end border-b border-white/5 pb-3 last:border-0">
+              <div className="col-span-2 sm:col-span-1 pb-2">
+                <p className="text-sm text-white font-semibold">{h.nombre}</p>
+                <p className="text-[11px] text-gray-500">{h.camas}{h.admite_adicional === false ? " · no admite persona adicional" : ""}</p>
+              </div>
+              <Num label="Pareja, 1 noche" value={h.precio_pareja} onChange={(v) => setHab(h.id, "precio_pareja", v ?? 0)} cambiado={h.precio_pareja !== b.precio_pareja} />
+              <Num label="Capacidad" value={h.capacidad} onChange={(v) => setHab(h.id, "capacidad", v ?? 0)} cambiado={h.capacidad !== b.capacidad} />
+              <div>
+                <Num label="Costo por noche (pareja)" value={h.costo} placeholder="falta el costo" onChange={(v) => setHab(h.id, "costo", v ?? null)} cambiado={h.costo !== b.costo} />
+                <FaltaCosto v={h.costo} />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-gray-200 pb-2.5">
+                <input type="checkbox" checked={h.activa !== false} onChange={(e) => setHab(h.id, "activa", e.target.checked)} className="w-4 h-4 accent-lime-400" /> Activa
+              </label>
+            </div>
+          );
+        })}
+      </section>
+      <section className="glass-card p-4">
+        <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-1">Persona adicional (por noche)</h2>
+        <p className="text-[11px] text-gray-500 mb-2">Desde la tercera persona que paga. Ancestros no admite persona adicional.</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <Num label="Hospedaje" value={cfg.adicional.hospedaje} onChange={(v) => setAd("hospedaje", v ?? 0)} cambiado={cfg.adicional.hospedaje !== base.adicional.hospedaje} />
+          <Num label="Desayuno" value={cfg.adicional.desayuno} onChange={(v) => setAd("desayuno", v ?? 0)} cambiado={cfg.adicional.desayuno !== base.adicional.desayuno} />
+          <div>
+            <Num label="Costo por noche" value={cfg.adicional.costo} placeholder="falta el costo" onChange={(v) => setAd("costo", v ?? null)} cambiado={cfg.adicional.costo !== base.adicional.costo} />
+            <FaltaCosto v={cfg.adicional.costo} />
+          </div>
+        </div>
+        <p className="text-xs text-gray-400 mt-2">Total por persona adicional: {pesos(adicional)} la noche.</p>
+        <div className="flex gap-2 justify-end pt-2">
+          {filas.some((f) => f.clave === "habitaciones") && <button onClick={run(() => restablecer("habitaciones"), "Se restauraron los valores por defecto")} className="btn-secondary text-sm">Restaurar por defecto</button>}
+          <button onClick={run(guardarTodo, "Habitaciones guardadas en la nube")} className="btn-primary text-sm flex items-center gap-2"><Save className="w-4 h-4" /> Guardar</button>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -406,7 +489,7 @@ function ReservasYCostos({ usuario, onAviso, onError }) {
 
   const guardarPlanes = () => {
     const valor = {};
-    for (const [id, p] of Object.entries(planes)) valor[id] = { precio_por_persona: p.precio_por_persona, ...(p.costo_operativo != null ? { costo_operativo: p.costo_operativo } : {}) };
+    for (const [id, p] of Object.entries(planes)) if (!p.por_habitacion) valor[id] = { precio_por_persona: p.precio_por_persona, ...(p.costo_operativo != null ? { costo_operativo: p.costo_operativo } : {}) };
     return guardar("planes", valor, quien);
   };
   const guardarConfig = () => guardar("config", { precios: config.precios, costos_cena: config.costos_cena, costos_desayuno: config.costos_desayuno, benchmarks: config.benchmarks }, quien);
@@ -430,7 +513,7 @@ function ReservasYCostos({ usuario, onAviso, onError }) {
       <section className="glass-card p-4">
         <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-3">Planes: precio y costo por persona</h2>
         <div className="space-y-3">
-          {Object.entries(planes).map(([id, p]) => (
+          {Object.entries(planes).filter(([, p]) => !p.por_habitacion).map(([id, p]) => (
             <div key={id} className="grid grid-cols-2 gap-2">
               <p className="col-span-2 text-sm text-white">{NOMBRES_PLAN[id] || p.nombre}</p>
               <Num label="Precio por persona" value={p.precio_por_persona} onChange={(v) => setPlan(id, "precio_por_persona", v ?? 0)} cambiado={p.precio_por_persona !== base.planes[id]?.precio_por_persona} />
@@ -485,7 +568,7 @@ function ReservasYCostos({ usuario, onAviso, onError }) {
                 const b = base.productos[cat]?.[id];
                 return (
                   <div key={id} className="grid grid-cols-[1fr_96px_96px_44px] gap-2 items-end">
-                    <span className="text-sm text-gray-200 pb-2.5">{p.nombre}</span>
+                    <span className="text-sm text-gray-200 pb-2.5">{p.nombre}{id === "habitacion_pareja" ? " (solo reservas antiguas)" : ""}</span>
                     <Num label="Venta" value={p.venta} onChange={(v) => setProd(cat, id, "venta", v)} cambiado={b && p.venta !== b.venta} />
                     <Num label="Costo" value={p.costo} onChange={(v) => setProd(cat, id, "costo", v)} cambiado={b && p.costo !== b.costo} />
                     <span className={`text-xs text-right pb-3 ${margen < 0 ? "text-red-400" : "text-lime-300"}`}>{margen} %</span>

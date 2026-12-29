@@ -27,19 +27,7 @@ export const CONFIG = {
     chocolate:       4000,
   },
 
-  habitaciones: {
-    mariposa: {
-      camas_dobles:   2,
-      camas_sencillas: 1,
-      capacidad_max:  5,
-    },
-    ancestros: {
-      camas_dobles:   1,
-      camas_sencillas: 0,
-      capacidad_max:  2,
-    },
-    capacidad_total_interna: 7,
-  },
+  // Las habitaciones viven en habitacionesConfig.js (Precios → Habitaciones).
 
   // Referencias de la industria (hotelería y turismo de naturaleza): margen operativo cercano al 35–40 %.
   // Son un punto de partida; se editan en Precios → Reservas y costos y se afinan con los egresos reales de Earth Park.

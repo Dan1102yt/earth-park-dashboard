@@ -56,6 +56,43 @@ export default {
       }
     }
 
+    // ── Postvisita: crear la encuesta de una reserva ─────
+    // POST /encuestas/crear  → { reserva_id, titulo, pestaña, preguntas } crea (o devuelve, si ya existe) el formulario
+    // con el Apps Script de servidor/encuestas-apps-script.gs. Secretos: ENCUESTAS_SCRIPT_URL y ENCUESTAS_SCRIPT_CLAVE.
+    // Solo acepta el origen del panel (sin origen se rechaza) y la clave nunca llega al navegador.
+    if (path === "/encuestas/crear") {
+      const PANEL = "https://dan1102yt.github.io";
+      const origen = request.headers.get("Origin") || "";
+      const cors = { ...corsHeaders, "Access-Control-Allow-Origin": PANEL, "Vary": "Origin", "Content-Type": "application/json" };
+      const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors });
+      if (origen !== PANEL) return json({ error: "Origen no permitido" }, 403);
+      if (request.method !== "POST") return json({ error: "Usa POST" }, 405);
+      if (!env.ENCUESTAS_SCRIPT_URL || !env.ENCUESTAS_SCRIPT_CLAVE) return json({ error: "Faltan ENCUESTAS_SCRIPT_URL y ENCUESTAS_SCRIPT_CLAVE en Cloudflare (Worker → Settings → Variables and Secrets)." }, 500);
+      try {
+        const cuerpo = await request.json();
+        if (!cuerpo?.reserva_id || !cuerpo?.pestaña || !Array.isArray(cuerpo?.preguntas)) return json({ error: "Faltan reserva_id, pestaña o preguntas" }, 400);
+        // Apps Script responde con un 302 a script.googleusercontent.com: se sigue con GET (no se repite el POST)
+        let r = await fetch(env.ENCUESTAS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ ...cuerpo, clave: env.ENCUESTAS_SCRIPT_CLAVE }),
+          redirect: "manual",
+        });
+        for (let i = 0; i < 3 && [301, 302, 303, 307, 308].includes(r.status); i++) {
+          const destino = r.headers.get("Location");
+          if (!destino) break;
+          r = await fetch(destino, { method: "GET", redirect: "manual" });
+        }
+        const texto = await r.text();
+        let datos;
+        try { datos = JSON.parse(texto); } catch { return json({ error: `El Apps Script no respondió JSON (${r.status}). Revisa que esté publicado como aplicación web.` }, 502); }
+        if (datos.error) return json({ error: datos.error }, 400);
+        return json({ url: datos.url, url_editar: datos.url_editar, pestaña: datos.pestaña, ya_existia: !!datos.ya_existia });
+      } catch (err) {
+        return json({ error: err.message }, 400);
+      }
+    }
+
     // ── Instagram (Lu, community manager) ────────────────
     // GET  /ig/estado            → cuenta conectada y cupo de publicaciones
     // POST /ig/publicar-ahora    → {id} publica ya una publicación del plan (lista o programada)

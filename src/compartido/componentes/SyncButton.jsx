@@ -43,7 +43,7 @@ export default function SyncButton({ compacto = false }) {
     // Versión para el encabezado del celular: solo el ícono
     return (
       <button onClick={handleSync} disabled={syncing} title="Sincronizar con Drive"
-        className="relative flex items-center justify-center w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white">
+        className="relative flex items-center justify-center w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-blanco">
         <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
         {result?.ok && <CheckCircle size={12} className="absolute -top-1 -right-1 text-green-400 bg-gray-900 rounded-full" />}
         {(result?.error || error) && <AlertCircle size={12} className="absolute -top-1 -right-1 text-red-400 bg-gray-900 rounded-full" />}
@@ -58,7 +58,7 @@ export default function SyncButton({ compacto = false }) {
           onClick={handleSync}
           disabled={syncing}
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700
-            disabled:opacity-50 text-white text-xs font-medium
+            disabled:opacity-50 text-blanco text-xs font-medium
             rounded-lg px-3 py-1.5 transition"
         >
           <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />

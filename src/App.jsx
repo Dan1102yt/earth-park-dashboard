@@ -6,8 +6,8 @@ import { ReservasProvider } from "./compartido/contexto/ReservasContext";
 import LoginPage from "./compartido/componentes/LoginPage";
 import NavBar from "./compartido/componentes/NavBar";
 import InstalarApp from "./compartido/componentes/InstalarApp";
-import NuevaReserva from "./modulos/reservas/NuevaReserva";
 import ReservasPage from "./modulos/reservas/ReservasPage";
+import PostvisitaPage from "./modulos/postvisita/PostvisitaPage";
 import CocinaPage from "./modulos/cocina/CocinaPage";
 import HospedajePage from "./modulos/hospedaje/HospedajePage";
 import FinancieroPage from "./modulos/financiero/FinancieroPage";
@@ -36,7 +36,7 @@ function AppContent() {
     return (
       <div
         className="min-h-screen flex items-center justify-center"
-        style={{ background: "#071a07" }}
+        style={{ background: "rgb(var(--fondo))" }}
       >
         <span className="text-green-400 text-lg">Cargando...</span>
       </div>
@@ -56,8 +56,9 @@ function AppContent() {
           <main className="main-content">
             <Routes>
               <Route path="/" element={<Navigate to="/reservas" replace />} />
-              <Route path="/nueva" element={<NuevaReserva />} />
+              <Route path="/nueva" element={<Navigate to="/cotizaciones" replace />} />
               <Route path="/reservas" element={<ReservasPage />} />
+              <Route path="/postvisita" element={<PostvisitaPage />} />
               <Route path="/cocina" element={<CocinaPage />} />
               <Route path="/hospedaje" element={<HospedajePage />} />
               <Route path="/financiero" element={<FinancieroPage />} />

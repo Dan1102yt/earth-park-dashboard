@@ -1,10 +1,13 @@
 // Cálculos de una cotización. Funciones puras (sin React ni Supabase) para poder probarlas.
 
+import { HABITACIONES, lineaHabitacion } from "../../configuracion/habitacionesConfig";
+
 export const UNIDADES = {
   persona: "por persona",
   persona_noche: "por persona, por noche",
   persona_dia: "por persona, por día",
   grupo_dia: "por grupo, por día",
+  habitacion_noche: "por habitación, por noche",
 };
 
 export const ESTADOS = {
@@ -51,8 +54,21 @@ export const itemDeCatalogo = (c, dia) => ({
   dia, codigo: c.codigo, actividad: c.actividad, unidad: c.unidad, precio: n(c.precio), costo: c.costo == null ? null : n(c.costo),
 });
 
-/** Valor de una línea según su unidad. */
-export const valorLinea = (item, pagan) => (item.unidad === "grupo_dia" ? n(item.precio) : n(item.precio) * pagan);
+/** Noches de una línea de habitación (mínimo 1). */
+const nochesDe = (item) => Math.max(1, n(item.noches) || 1);
+
+/** Valor de una línea según su unidad. Una habitación se cobra por noche, no por persona. */
+export const valorLinea = (item, pagan) => {
+  if (item.unidad === "habitacion_noche") return n(item.precio) * nochesDe(item);
+  return item.unidad === "grupo_dia" ? n(item.precio) : n(item.precio) * pagan;
+};
+
+/** Costo de una línea según su unidad (null si no tiene costo). */
+export const costoLinea = (item, pagan) => {
+  if (item.costo == null) return null;
+  if (item.unidad === "habitacion_noche") return n(item.costo) * nochesDe(item);
+  return item.unidad === "grupo_dia" ? n(item.costo) : n(item.costo) * pagan;
+};
 
 /**
  * Totales de la cotización.
@@ -68,19 +84,23 @@ export function calcularCotizacion({ items = [], adultos = 0, ninos5 = 0, menore
   let subtotal = 0;
   let costo = 0;
   let faltanCostos = false;
+  let habitaciones = 0;
 
   for (const it of items) {
     const valor = valorLinea(it, pagan);
     subtotal += valor;
-    if (it.costo == null) faltanCostos = true;
-    else costo += it.unidad === "grupo_dia" ? n(it.costo) : n(it.costo) * pagan;
+    if (it.unidad === "habitacion_noche") habitaciones += valor;
+    const c = costoLinea(it, pagan);
+    if (c == null) faltanCostos = true;
+    else costo += c;
 
     if (it.unidad === "persona_dia") {
       const g = (agrupadas[it.codigo] ||= { codigo: it.codigo, actividad: it.actividad, dias: 0, precioDia: n(it.precio), total: 0 });
       g.dias += 1;
       g.total += valor;
     } else {
-      porDia[(it.dia || 1) - 1].lineas.push({ ...it, personas: it.unidad === "grupo_dia" ? 1 : pagan, total: valor });
+      const personas = it.unidad === "grupo_dia" ? 1 : it.unidad === "habitacion_noche" ? n(it.pagan) + n(it.menores5) : pagan;
+      porDia[(it.dia || 1) - 1].lineas.push({ ...it, personas, total: valor });
     }
   }
 
@@ -109,6 +129,7 @@ export function calcularCotizacion({ items = [], adultos = 0, ninos5 = 0, menore
     porDia,
     extras,
     subtotal,
+    habitaciones,
     descuento: pct,
     descuentoValor,
     guia: guiaValor,
@@ -161,3 +182,20 @@ export function duracionTexto(plan) {
 
 /** Texto del saludo con el nombre del cliente. */
 export const saludo = (plantilla, cliente) => String(plantilla || "").replace(/\{cliente\}/g, cliente?.trim() || "familia");
+
+// ── Habitaciones ──
+/** Id del plan de hospedaje solo (planes_venta). */
+export const PLAN_NOCHE = "noche_desayuno";
+
+/** ¿La cotización es de hospedaje solo (Noche con desayuno)? Ahí las habitaciones suman al total. */
+export const esSoloHospedaje = (cot, plan) => (plan?.id || cot?.plan_id) === PLAN_NOCHE;
+
+/**
+ * Ítems de la cotización con las líneas de habitación al día. En Noche con desayuno cada habitación es una línea
+ * (precio y costo del momento); en los demás planes la habitación solo se asigna y no suma al total.
+ */
+export function itemsConHabitaciones(items = [], habitaciones = [], noches = 1, soloHospedaje = false, cfg = HABITACIONES) {
+  const sinHab = items.filter((i) => i.unidad !== "habitacion_noche");
+  if (!soloHospedaje) return sinHab;
+  return [...habitaciones.filter((h) => h?.id).map((h) => lineaHabitacion(h, noches, cfg)), ...sinHab];
+}

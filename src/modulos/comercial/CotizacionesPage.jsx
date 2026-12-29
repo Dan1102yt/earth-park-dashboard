@@ -1,12 +1,13 @@
 // Cotizaciones: lista y editor. Las que arme el agente de WhatsApp llegarán aquí como borrador para aprobarlas.
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, FileText } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import { useReservas } from "../../compartido/contexto/ReservasContext";
 import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
 import PageHeader from "../../compartido/componentes/PageHeader";
-import { cargarCatalogo, cargarDescuentos, cargarPlanes, listarCotizaciones, cargarEmpresa } from "./datos";
-import { ESTADOS, pesos, fechasTexto } from "./calculo";
+import { cargarCatalogo, cargarDescuentos, cargarPlanes, listarCotizaciones, cargarEmpresa, MENSAJE_FALTA_14 } from "./datos";
+import { ESTADOS, pesos, fechasTexto, PLAN_NOCHE } from "./calculo";
 import EditorCotizacion, { cotizacionNueva } from "./EditorCotizacion";
 
 export default function CotizacionesPage() {
@@ -29,6 +30,15 @@ export default function CotizacionesPage() {
     }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
+
+  // Desde Reservas → "Nueva cotización" (toda reserva nace de una cotización)
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("nueva") && datos?.planes.length) {
+      setAbierta(cotizacionNueva(datos.planes[0], datos.catalogo, usuario));
+      setParams({}, { replace: true });
+    }
+  }, [params, datos, usuario, setParams]);
 
   const actualizarEnLista = (c) => setLista((l) => (l.some((x) => x.id === c.id) ? l.map((x) => (x.id === c.id ? c : x)) : [c, ...l]));
 
@@ -60,6 +70,9 @@ export default function CotizacionesPage() {
         }
       />
       {error && <p className="text-sm text-amber-300 glass-card p-3 mb-4">{error}</p>}
+      {datos?.planes.length > 0 && !datos.planes.some((p) => p.id === PLAN_NOCHE) && (
+        <p className="text-xs text-amber-300 glass-card p-3 mb-4">Falta el plan "Noche con desayuno". {MENSAJE_FALTA_14}</p>
+      )}
       {datos && faltanEnReservas.length > 0 && (
         <div className="glass-card p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-2 justify-between border border-amber-400/30">
           <p className="text-sm text-amber-200">

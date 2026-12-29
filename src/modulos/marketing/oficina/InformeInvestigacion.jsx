@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { X, ExternalLink, TrendingUp, Users, Lightbulb, Target, Link2, Instagram } from "lucide-react";
 
-const tarjeta = { background: "rgba(10,22,6,0.75)", border: "1px solid rgba(77,142,30,0.25)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 const n = (v) => (v == null ? "—" : Number(v).toLocaleString("es-CO"));
 
 function Seccion({ titulo, icono: Icono, children }) {
@@ -86,7 +86,7 @@ export default function InformeInvestigacion({ fila, agente, kpisActuales, onCer
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/75 flex items-stretch sm:items-center justify-center sm:p-6" onClick={onCerrar}>
       <div className="w-full sm:max-w-3xl h-[100dvh] sm:h-[90vh] flex flex-col sm:rounded-2xl overflow-hidden"
-        style={{ background: "#071407", border: "1px solid rgba(77,142,30,0.35)" }} onClick={(e) => e.stopPropagation()}>
+        style={{ background: "rgb(var(--hoja))", border: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
         <div className="px-4 pt-3 pb-2 border-b border-emerald-900/50 safe-area-top space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">

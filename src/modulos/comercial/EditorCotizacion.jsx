@@ -1,13 +1,17 @@
 // Armar o editar una cotización: plan, personas, actividades por día, fotos, mensaje y PDF.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Trash2, Plus, Eye, Download, Save, Check, Send, CalendarCheck, X, Copy, ImageIcon } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Eye, Download, Save, Check, Send, CalendarCheck, X, Copy, ImageIcon, RefreshCw } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import { useReservas } from "../../compartido/contexto/ReservasContext";
-import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
+import { reservaDesdeCotizacion, esReservaDeCotizacion, actualizarReservaDesdeCotizacion, diferenciasReserva } from "./aReserva";
+import CamposReserva, { AYUDA_CANAL } from "../reservas/CamposReserva";
 import {
   calcularCotizacion, itemsDesdePlan, itemDeCatalogo, pesos, tituloDia, ESTADOS, CODIGO_GUIA, UNIDADES, fechasTexto, quienesVienen,
+  esSoloHospedaje, itemsConHabitaciones, PLAN_NOCHE, personasQuePagan,
 } from "./calculo";
+import { HABITACIONES, repartir } from "../../configuracion/habitacionesConfig";
+import SeccionHabitaciones from "./SeccionHabitaciones";
 import { guardarCotizacion, subirPdf, urlFoto, cargarPiezas, cargarGastos } from "./datos";
 import { CANALES_VENTA, completarOrigen, detectarCodigo } from "../../compartido/utilidades/origenReservas";
 import DocumentoCotizacion from "./DocumentoCotizacion";
@@ -17,8 +21,14 @@ import { prepararImagenes, generarPdf } from "./pdf";
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-xl px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
 const etiqueta = "text-xs text-gray-400 mb-1 block";
 
+/** Campos que cambian al elegir Noche con desayuno: 1 noche, sin guía y las habitaciones repartidas. */
+function datosNoche(c, plan, catalogo) {
+  const habitaciones = repartir({ pagan: personasQuePagan(c), menores5: c.menores5 }, HABITACIONES).asignadas;
+  return { noches: 1, incluir_guia: false, habitaciones, items: itemsConHabitaciones(itemsDesdePlan(plan, catalogo), habitaciones, 1, true) };
+}
+
 export function cotizacionNueva(plan, catalogo, usuario) {
-  return {
+  const c = {
     estado: "borrador",
     cliente: { nombre: "", telefono: "", origen: "" },
     adultos: 2, ninos5: 0, menores5: 0,
@@ -34,6 +44,7 @@ export function cotizacionNueva(plan, catalogo, usuario) {
     origen: "panel",
     creado_por: usuario?.nombre || usuario?.username || null,
   };
+  return plan?.id === PLAN_NOCHE ? { ...c, ...datosNoche(c, plan, catalogo) } : c;
 }
 
 function Seccion({ titulo, children, derecha }) {
@@ -73,7 +84,11 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
   const plan = planes.find((p) => p.id === cot.plan_id);
   const guia = catalogo.find((c) => c.codigo === CODIGO_GUIA);
   const actividades = catalogo.filter((c) => c.activo && c.codigo !== CODIGO_GUIA);
-  const nDias = Math.max(plan?.dias || 1, ...cot.items.map((i) => i.dia || 1));
+  const soloHospedaje = esSoloHospedaje(cot, plan);
+  const nDias = soloHospedaje ? 1 : Math.max(plan?.dias || 1, ...cot.items.map((i) => i.dia || 1));
+  const noches = soloHospedaje ? Math.max(1, Number(cot.noches) || 1) : Number(plan?.noches) || 0;
+  const cambiarHabitaciones = (lista) => setCot((c) => ({ ...c, habitaciones: lista, items: itemsConHabitaciones(c.items, lista, noches, soloHospedaje) }));
+  const cambiarNoches = (v) => setCot((c) => ({ ...c, noches: Math.max(1, v), items: itemsConHabitaciones(c.items, c.habitaciones || [], Math.max(1, v), true) }));
 
   const t = useMemo(() => calcularCotizacion({
     items: cot.items, adultos: cot.adultos, ninos5: cot.ninos5, menores5: cot.menores5,
@@ -85,7 +100,8 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
 
   // Origen de la venta: piezas y gasto de pauta para deducir el canal del código EP-xxx
   const [origenDatos, setOrigenDatos] = useState({ piezas: [], gastos: [] });
-  const [pidiendoCanal, setPidiendoCanal] = useState(null); // canal elegido al marcar "Reservó" sin canal
+  const [reservando, setReservando] = useState(null); // datos que se piden al marcar "Reservó" { canal, anticipo_cop, cuenta_pago, n_hamburguesa, n_pechuga }
+  const [actualizando, setActualizando] = useState(null); // { antes, despues, cambios } al actualizar la reserva
   useEffect(() => {
     Promise.all([cargarPiezas().catch(() => []), cargarGastos().catch(() => [])]).then(([piezas, gastos]) => setOrigenDatos({ piezas, gastos }));
   }, []);
@@ -100,7 +116,9 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     if (!p) return;
     const tocado = cot.id && cot.plan_id !== id;
     if (tocado && !window.confirm("Al cambiar de plan se reemplazan las actividades, las fotos y el mensaje. ¿Seguimos?")) return;
-    cambiar({ plan_id: id, items: itemsDesdePlan(p, catalogo), fotos: structuredClone(p.fotos || {}), mensaje: p.mensaje || "", dias_guia: p.dias || 1 });
+    const base = { plan_id: id, items: itemsDesdePlan(p, catalogo), fotos: structuredClone(p.fotos || {}), mensaje: p.mensaje || "", dias_guia: p.dias || 1 };
+    if (id === PLAN_NOCHE) cambiar({ ...base, ...datosNoche(cot, p, catalogo) });
+    else cambiar({ ...base, ...(cot.noches != null ? { noches: null } : {}) });
   };
 
   const elegirTipo = (id) => {
@@ -170,21 +188,42 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
   };
 
   // Una cotización reservada debe quedar también en Reservas (calendario, cocina, hospedaje y financiero)
-  const yaEnReservas = cot.id && state.reservas.some((r) => esReservaDeCotizacion(r, cot));
-  const pasarAReservas = (g) => {
+  const reservaExistente = cot.id ? state.reservas.find((r) => esReservaDeCotizacion(r, cot)) : null;
+  const yaEnReservas = !!reservaExistente;
+  const pasarAReservas = (g, extra = {}) => {
     try {
       if (state.reservas.some((r) => esReservaDeCotizacion(r, g))) return;
-      dispatch({ type: "ADD_RESERVA", payload: reservaDesdeCotizacion(g, planes.find((p) => p.id === g.plan_id)) });
+      dispatch({ type: "ADD_RESERVA", payload: reservaDesdeCotizacion(g, planes.find((p) => p.id === g.plan_id), extra) });
       setAviso("Quedó en Reservas");
       setTimeout(() => setAviso(""), 2500);
     } catch (e) { setError(e.message); }
   };
-  // Al reservar se pide el canal si falta (no bloquea: se puede dejar "otro")
-  const reservo = async (canal = cot.canal) => {
-    if (!canal && pidiendoCanal === null) { setPidiendoCanal("otro"); return; }
-    setPidiendoCanal(null);
+  // Al marcar "Reservó" se piden en un solo paso: canal (si falta), anticipo, cuenta de pago y cenas
+  const abrirReservo = () => {
+    if (!cot.llegada) { setError("Pon la fecha de llegada antes de reservar."); return; }
+    setReservando({ canal: cot.canal || "", anticipo_cop: t.anticipo, cuenta_pago: "", n_hamburguesa: 0, n_pechuga: 0 });
+  };
+  const reservo = async () => {
+    const { canal, ...extra } = reservando;
     const g = await guardar({ estado: "reservada", ...(canal ? { canal } : {}) });
-    if (g) pasarAReservas(g);
+    if (!g) return;
+    setReservando(null);
+    pasarAReservas(g, extra);
+  };
+  // Si la cotización reservada cambia, la reserva se actualiza (la misma, sin duplicar) conservando pagos, cenas, egresos y postvisita
+  const despuesDe = (c) => reservaExistente && actualizarReservaDesdeCotizacion(reservaExistente, { ...c, totales: c.totales || t }, planes.find((p) => p.id === c.plan_id));
+  const cambiosReserva = cot.estado === "reservada" && reservaExistente && cot.llegada ? diferenciasReserva(reservaExistente, despuesDe({ ...cot, totales: t })) : [];
+  const abrirActualizar = async () => {
+    const g = await guardar();
+    if (!g) return;
+    const despues = despuesDe(g);
+    setActualizando({ antes: reservaExistente, despues, cambios: diferenciasReserva(reservaExistente, despues) });
+  };
+  const confirmarActualizar = () => {
+    dispatch({ type: "UPDATE_RESERVA", payload: actualizando.despues });
+    setActualizando(null);
+    setAviso("Reserva actualizada");
+    setTimeout(() => setAviso(""), 2500);
   };
 
   const verPrevia = async () => {
@@ -225,7 +264,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
 
   const textoWhatsApp = () => [
     `¡Hola, ${cot.cliente?.nombre || ""}! Te comparto la propuesta de Earth Park 🦋`,
-    `*${plan?.nombre || ""}* · ${fechasTexto(cot.llegada, t.dias)}`,
+    `*${plan?.nombre || ""}* · ${fechasTexto(cot.llegada, soloHospedaje ? noches + 1 : t.dias)}`,
     quienesVienen(cot),
     `Total: *${pesos(t.total)}* (${pesos(t.porPersona)} por persona que paga)`,
     t.guia ? `Si prefieren ir sin guía: ${pesos(t.totalSinGuia)}` : "",
@@ -240,7 +279,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
   const Miniatura = ({ refFoto, etiqueta: et, onClick }) => (
     <button onClick={onClick} className="relative rounded-xl overflow-hidden border border-emerald-900/60 aspect-[4/3] bg-black/30 group">
       {refFoto ? <img src={urlFoto(refFoto)} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-gray-500 m-auto" />}
-      <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[11px] text-white py-1 px-2 text-left">{et} · cambiar</span>
+      <span className="absolute bottom-0 inset-x-0 bg-negro/60 text-[11px] text-blanco py-1 px-2 text-left">{et} · cambiar</span>
     </button>
   );
 
@@ -291,7 +330,8 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
                 <select className={campo} value={cot.canal || ""} onChange={(e) => cambiar({ canal: e.target.value || null })}>
                   <option value="">Sin canal</option>
                   {CANALES_VENTA.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                </select></label>
+                </select>
+                <span className="text-[11px] text-gray-500 mt-1 block">{AYUDA_CANAL}</span></label>
               <label className="block"><span className={etiqueta}>Código de pieza</span>
                 <input className={campo} value={cot.pieza_codigo || ""} placeholder="EP-012" list="piezas-codigos"
                   onChange={(e) => cambiar({ pieza_codigo: e.target.value.toUpperCase().trim() || null })} />
@@ -308,12 +348,19 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
               <Numero label="Adultos" value={cot.adultos} onChange={(v) => cambiar({ adultos: v })} />
               <Numero label="Niños de 5+ años" value={cot.ninos5} onChange={(v) => cambiar({ ninos5: v })} />
               <Numero label="Menores de 5 (no pagan)" value={cot.menores5} onChange={(v) => cambiar({ menores5: v })} />
+              {soloHospedaje && <Numero label="Noches" min={1} value={noches} onChange={cambiarNoches} />}
               <label className="block col-span-2"><span className={etiqueta}>Fechas en la propuesta (opcional)</span>
                 <input className={campo} value={cot.cliente?.fechas_texto || ""} onChange={(e) => cambiarCliente("fechas_texto", e.target.value)} placeholder="12 y 13 de diciembre (25 personas cada día)" /></label>
               <label className="block col-span-2"><span className={etiqueta}>Cantidad de personas en la propuesta (opcional)</span>
                 <input className={campo} value={cot.cliente?.grupo_texto || ""} onChange={(e) => cambiarCliente("grupo_texto", e.target.value)} placeholder="50 personas · 25 por día" /></label>
             </div>
           </Seccion>
+
+          {(soloHospedaje || noches > 0) && (
+            <SeccionHabitaciones cot={cot} soloHospedaje={soloHospedaje} noches={noches} reservas={state.reservas}
+              reservaPropia={cot.id ? state.reservas.find((r) => esReservaDeCotizacion(r, cot))?.reserva_id : null}
+              onCambiar={cambiarHabitaciones} campo={campo} etiqueta={etiqueta} />
+          )}
 
           <Seccion titulo="Precio">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
@@ -333,17 +380,17 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
             </label>
           </Seccion>
 
-          <Seccion titulo="Actividades por día">
+          <Seccion titulo={soloHospedaje ? "Líneas de la cotización" : "Actividades por día"}>
             <div className="space-y-4">
               {Array.from({ length: nDias }, (_, d) => (
                 <div key={d}>
-                  <p className="text-sm font-semibold text-orange-300 mb-2">{tituloDia(cot.llegada, d)}</p>
+                  {!soloHospedaje && <p className="text-sm font-semibold text-orange-300 mb-2">{tituloDia(cot.llegada, d)}</p>}
                   <div className="space-y-1.5">
                     {cot.items.map((it, k) => ((it.dia || 1) !== d + 1 ? null : (
                       <div key={k} className="flex items-center gap-2 bg-black/20 rounded-lg px-2.5 py-1.5">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm text-white truncate">{it.actividad}</p>
-                          <p className="text-[11px] text-gray-500">{UNIDADES[it.unidad] || it.unidad}</p>
+                          <p className="text-[11px] text-gray-500">{UNIDADES[it.unidad] || it.unidad}{it.unidad === "habitacion_noche" ? ` · ${it.noches || 1} ${(it.noches || 1) === 1 ? "noche" : "noches"}` : ""}</p>
                         </div>
                         <input type="number" min={0} step={1000} value={it.precio} onChange={(e) => precioItem(k, e.target.value)}
                           className="!w-24 sm:!w-28 flex-none !bg-black/30 !border-emerald-900/60 !rounded-lg !px-2 !py-1 text-base sm:text-sm text-right text-white" aria-label="Precio" />
@@ -402,7 +449,8 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
 
         <aside className="glass-card p-4 sm:p-5 lg:sticky lg:top-4 space-y-2 text-sm">
           <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide mb-2">Resumen</h2>
-          <Fila k={`Actividades (${t.pagan} pagan)`} v={pesos(t.subtotal)} />
+          {t.habitaciones > 0 && <Fila k={`Hospedaje (${noches} ${noches === 1 ? "noche" : "noches"})`} v={pesos(t.habitaciones)} />}
+          {(t.subtotal - (t.habitaciones || 0) > 0 || !t.habitaciones) && <Fila k={`Actividades (${t.pagan} pagan)`} v={pesos(t.subtotal - (t.habitaciones || 0))} />}
           {t.descuentoValor > 0 && <Fila k={`Descuento ${Math.round(t.descuento * 100)} %`} v={`−${pesos(t.descuentoValor)}`} />}
           {t.guia > 0 && <Fila k={`Guía (${t.diasGuia} d)`} v={pesos(t.guia)} />}
           <div className="border-t border-emerald-900/60 pt-2"><Fila k="Total" v={pesos(t.total)} fuerte /></div>
@@ -429,25 +477,48 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
           <Boton onClick={descargar} icono={Download} ocupado={ocupado === "pdf"} principal>PDF</Boton>
           {cot.estado === "borrador" && <Boton onClick={() => guardar({ estado: "aprobada" })} icono={Check}>Aprobar</Boton>}
           {cot.estado === "aprobada" && <Boton onClick={() => guardar({ estado: "enviada" })} icono={Send}>Ya la envié</Boton>}
-          {["aprobada", "enviada"].includes(cot.estado) && pidiendoCanal === null && <Boton onClick={() => reservo()} icono={CalendarCheck}>Reservó</Boton>}
-          {pidiendoCanal !== null && (
-            <div className="rounded-xl border border-lime-400/40 bg-lime-400/5 p-3 space-y-2">
-              <p className="text-sm text-white">¿Por dónde llegó este cliente?</p>
-              <select className={campo} value={pidiendoCanal} onChange={(e) => setPidiendoCanal(e.target.value)}>
-                {CANALES_VENTA.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </select>
-              <div className="flex gap-2">
-                <Boton onClick={() => reservo(pidiendoCanal)} icono={CalendarCheck} principal>Guardar y reservar</Boton>
-                <Boton onClick={() => setPidiendoCanal(null)} icono={X}>Cancelar</Boton>
-              </div>
-            </div>
-          )}
-          {cot.estado === "reservada" && !yaEnReservas && <Boton onClick={() => pasarAReservas(cot)} icono={CalendarCheck}>Pasar a Reservas</Boton>}
+          {["aprobada", "enviada"].includes(cot.estado) && <Boton onClick={abrirReservo} icono={CalendarCheck}>Reservó</Boton>}
+          {cot.estado === "reservada" && !yaEnReservas && <Boton onClick={abrirReservo} icono={CalendarCheck}>Pasar a Reservas</Boton>}
+          {cambiosReserva.length > 0 && <Boton onClick={abrirActualizar} icono={RefreshCw} principal>Actualizar la reserva</Boton>}
           <Boton onClick={copiar} icono={Copy}>Texto WhatsApp</Boton>
           {cot.id && !["descartada", "reservada"].includes(cot.estado) && <Boton onClick={() => guardar({ estado: "descartada" })} icono={X}>Descartar</Boton>}
         </div>
       </div>
 
+      {reservando && (
+        <Dialogo titulo={cot.estado === "reservada" ? "Pasar a Reservas" : "Reservó"} onCerrar={() => setReservando(null)}>
+          <p className="text-sm text-gray-300 mb-3">{cot.cliente?.nombre || "Cliente"} · {fechasTexto(cot.llegada, soloHospedaje ? noches + 1 : t.dias)} · {pesos(t.total)}</p>
+          <CamposReserva valores={reservando} onCambiar={setReservando} pedirCanal={!cot.canal} total={t.total}
+            personas={(cot.adultos || 0) + (cot.ninos5 || 0) + (cot.menores5 || 0)} />
+          <div className="flex gap-2 justify-end mt-4">
+            <Boton onClick={() => setReservando(null)} icono={X}>Cancelar</Boton>
+            <Boton onClick={reservo} icono={CalendarCheck} principal ocupado={ocupado === "guardar"}>Guardar y reservar</Boton>
+          </div>
+        </Dialogo>
+      )}
+      {actualizando && (
+        <Dialogo titulo="Actualizar la reserva" onCerrar={() => setActualizando(null)}>
+          {actualizando.cambios.length ? (
+            <table className="w-full text-sm">
+              <thead><tr className="text-xs text-gray-400"><th className="text-left py-1">Dato</th><th className="text-left">Antes</th><th className="text-left">Después</th></tr></thead>
+              <tbody>
+                {actualizando.cambios.map((c) => (
+                  <tr key={c.clave} className="border-t border-white/5">
+                    <td className="py-1.5 text-gray-400 pr-2">{c.campo}</td>
+                    <td className="text-gray-300 pr-2">{typeof c.antes === "number" && c.antes > 1000 ? pesos(c.antes) : String(c.antes)}</td>
+                    <td className="text-lime-300">{typeof c.despues === "number" && c.despues > 1000 ? pesos(c.despues) : String(c.despues)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="text-sm text-gray-300">La reserva ya está al día.</p>}
+          <p className="text-xs text-gray-500 mt-3">Se actualiza la misma reserva. Los pagos, las cenas, los egresos y la postvisita se conservan.</p>
+          <div className="flex gap-2 justify-end mt-4">
+            <Boton onClick={() => setActualizando(null)} icono={X}>Cancelar</Boton>
+            {actualizando.cambios.length > 0 && <Boton onClick={confirmarActualizar} icono={Check} principal>Actualizar</Boton>}
+          </div>
+        </Dialogo>
+      )}
       {eligiendo && <ElegirFoto titulo="Foto para la propuesta" onElegir={ponerFoto} onCerrar={() => setEligiendo(null)} />}
       {vista && <VistaPrevia onCerrar={() => setVista(null)}><DocumentoCotizacion cot={cot} plan={plan} totales={t} empresa={empresa} {...vista} /></VistaPrevia>}
       {paraPdf && createPortal(
@@ -474,6 +545,21 @@ function Boton({ onClick, icono: Icono, children, ocupado, principal }) {
       className={`flex-shrink-0 flex items-center gap-1.5 text-sm font-semibold px-3.5 py-2.5 rounded-xl disabled:opacity-50 ${principal ? "bg-lime-400 text-emerald-950" : "bg-white/5 text-gray-200 border border-white/10"}`}>
       <Icono className="w-4 h-4" /> {ocupado ? "…" : children}
     </button>
+  );
+}
+
+function Dialogo({ titulo, children, onCerrar }) {
+  return createPortal(
+    <div className="fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center" onClick={onCerrar}>
+      <div className="glass-card w-full sm:max-w-md max-h-[100dvh] sm:max-h-[90vh] overflow-y-auto p-5 rounded-b-none sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base font-bold text-white">{titulo}</h2>
+          <button onClick={onCerrar} className="p-1 text-gray-400" aria-label="Cerrar"><X className="w-5 h-5" /></button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

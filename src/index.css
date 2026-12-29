@@ -1,3 +1,43 @@
+@import "./estilos/colores.css";
+
+/* ── Tema: superficies que no son una escala de Tailwind ───────────
+   Oscuro es el diseño original. Claro: fondo crema cálido, tarjetas blancas y verde de la marca.
+   .tema-fijo deja una zona en oscuro aunque el tema sea claro. */
+:root, [data-tema="oscuro"], .tema-fijo {
+  color-scheme: dark;
+  --fondo: 7 26 7;
+  --hoja: 11 31 11;
+  --verde-borde: 77 142 30;
+  --fondo-degradado: linear-gradient(135deg, #050d03 0%, #091806 50%, #060f04 100%);
+  --tarjeta: rgba(10, 22, 6, 0.50);
+  --tarjeta-hover: rgba(14, 30, 8, 0.70);
+  --tarjeta-borde: rgba(77, 142, 30, 0.15);
+  --tarjeta-borde-hover: rgba(77, 142, 30, 0.28);
+  --nav: rgba(6, 14, 3, 0.97);
+  --nav-borde: rgba(77, 142, 30, 0.18);
+  --barra-pista: rgba(31, 41, 55, 0.5);
+  --barra-pulgar: rgba(75, 85, 99, 0.6);
+  --icono-fecha: invert(1);
+  --sombra-tarjeta: none;
+}
+[data-tema="claro"] {
+  color-scheme: light;
+  --fondo: 246 243 234;
+  --hoja: 255 255 255;
+  --verde-borde: 62 114 24;
+  --fondo-degradado: linear-gradient(135deg, #f7f4ec 0%, #f3f0e6 50%, #f6f3ea 100%);
+  --tarjeta: #ffffff;
+  --tarjeta-hover: #fbfaf5;
+  --tarjeta-borde: rgba(62, 114, 24, 0.18);
+  --tarjeta-borde-hover: rgba(62, 114, 24, 0.35);
+  --nav: rgba(253, 252, 248, 0.97);
+  --nav-borde: rgba(62, 114, 24, 0.20);
+  --barra-pista: rgba(214, 210, 196, 0.5);
+  --barra-pulgar: rgba(115, 120, 106, 0.5);
+  --icono-fecha: none;
+  --sombra-tarjeta: 0 1px 2px rgba(23, 33, 15, 0.06), 0 1px 3px rgba(23, 33, 15, 0.04);
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,11 +49,11 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(31, 41, 55, 0.5);
+  background: var(--barra-pista);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(75, 85, 99, 0.6);
+  background: var(--barra-pulgar);
   border-radius: 3px;
 }
 
@@ -34,7 +74,7 @@
 
   body {
     @apply bg-gray-950 text-gray-100 font-sans antialiased;
-    background: linear-gradient(135deg, #050d03 0%, #091806 50%, #060f04 100%);
+    background: var(--fondo-degradado);
     min-height: 100vh;
   }
 
@@ -60,8 +100,13 @@
     box-shadow: 0 0 0 2px rgba(77, 142, 30, 0.25);
   }
 
+  /* En claro los campos van en blanco con borde suave */
+  [data-tema="claro"] :is(input[type="text"], input[type="number"], input[type="date"], input[type="email"], input[type="tel"], input[type="search"], select, textarea) {
+    background-color: #ffffff;
+  }
+
   input[type="date"]::-webkit-calendar-picker-indicator {
-    filter: invert(1);
+    filter: var(--icono-fecha);
   }
 
   /* Hide native number input spinners */
@@ -105,26 +150,27 @@
 @layer components {
   .glass-card {
     @apply backdrop-blur-sm rounded-2xl;
-    background: rgba(10, 22, 6, 0.50);
-    border: 1px solid rgba(77, 142, 30, 0.15);
+    background: var(--tarjeta);
+    border: 1px solid var(--tarjeta-borde);
+    box-shadow: var(--sombra-tarjeta);
   }
 
   .glass-card-hover {
     @apply glass-card transition-all duration-300;
   }
   .glass-card-hover:hover {
-    background: rgba(14, 30, 8, 0.70);
-    border-color: rgba(77, 142, 30, 0.28);
+    background: var(--tarjeta-hover);
+    border-color: var(--tarjeta-borde-hover);
   }
 
   .glass-nav {
     @apply backdrop-blur-xl;
-    background: rgba(6, 14, 3, 0.97);
-    border-color: rgba(77, 142, 30, 0.18);
+    background: var(--nav);
+    border-color: var(--nav-borde);
   }
 
   .btn-primary {
-    @apply bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-semibold
+    @apply bg-gradient-to-r from-emerald-500 to-emerald-600 text-blanco font-semibold
            py-3 px-6 rounded-xl shadow-lg shadow-emerald-500/25
            hover:from-emerald-400 hover:to-emerald-500 hover:shadow-emerald-500/40
            active:scale-[0.98] transition-all duration-200;

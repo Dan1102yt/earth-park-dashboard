@@ -175,7 +175,7 @@ function PlatoCounterCard({ icon: Icon, colorVariant, label, value, sub, onInc, 
           <button
             type="button"
             onClick={onInc}
-            className="w-8 h-8 rounded-lg bg-emerald-500/80 hover:bg-emerald-500 text-white transition-colors
+            className="w-8 h-8 rounded-lg bg-emerald-500/80 hover:bg-emerald-500 text-blanco transition-colors
                        flex items-center justify-center"
             title="Sumar"
           >

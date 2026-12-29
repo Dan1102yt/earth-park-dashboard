@@ -29,6 +29,18 @@ export function egresosDesdeCotizacion(cot, guia = null) {
 
   for (const it of cot.items || []) {
     if (it.costo == null) { sinCosto.push(it.actividad); continue; }
+    if (it.unidad === "habitacion_noche") {
+      const noches = Math.max(1, n(it.noches) || 1);
+      egresos.push({
+        clave: claveUnica(`${it.codigo}-h`),
+        item: it.actividad,
+        categoria: "alojamiento",
+        tipo: "operativo",
+        valor_cop: n(it.costo) * noches,
+        notas: `${noches} ${noches === 1 ? "noche" : "noches"} × ${n(it.costo).toLocaleString("es-CO")} (de la cotización)`,
+      });
+      continue;
+    }
     const grupo = it.unidad === "grupo_dia";
     const valor = grupo ? n(it.costo) : n(it.costo) * pagan;
     if (it.unidad === "persona_dia") {

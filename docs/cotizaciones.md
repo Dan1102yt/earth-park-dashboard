@@ -6,6 +6,7 @@
 2. Corre `privado/08_datos_iniciales.sql` (actividades, costos, descuentos e itinerarios). Este archivo solo está en el PC: no se sube a GitHub.
 3. Corre `base-de-datos/10_bucket_imagenes_pdf.sql` (deja subir logos PNG, fotos y los PDF).
 4. Corre `base-de-datos/09_datos_empresa.sql` y luego `privado/09_datos_empresa.sql` (medios de pago y redes que salen en la propuesta).
+5. Corre `base-de-datos/14_habitaciones_y_postvisita.sql` (habitaciones y noches en cada cotización, el canal "Voz a voz" y el plan Noche con desayuno). Se puede correr antes de publicar la app: la versión anterior sigue funcionando.
 
 ## Cómo se usa
 
@@ -13,7 +14,32 @@
 - **Precios**: aquí se cambian precios y costos de cada actividad, el itinerario y las fotos por defecto de cada plan, y los descuentos. Es la fuente única.
 - **Cotizaciones → Nueva**: eliges el plan, las fechas y quiénes vienen (adultos, niños de 5+ y menores de 5, que no pagan). Puedes quitar o agregar actividades por día, cambiar el precio solo para esa cotización, elegir fotos (web, Drive o subidas) y editar el saludo.
 - **PDF**: guarda la cotización, descarga la propuesta y deja una copia en Supabase Storage (`videos/cotizaciones/`) para enviarla por WhatsApp.
+- **Habitaciones**: en los planes con noche (2D1N, 3D2N y Noche con desayuno) eliges qué habitación toma cada grupo, cuántos pagan y cuántos menores de 5 vienen. La app avisa si una habitación ya está ocupada esas noches o si se pasa de la capacidad.
+- **Noche con desayuno**: plan solo de hospedaje. Se cobra por habitación y por noche (no por persona) y el PDF muestra las habitaciones, "desayuno incluido" y la hora de llegada (3 p. m.) y de salida (1 p. m.).
 - Estados: Borrador → Aprobada → Enviada → Reservada (o Descartada). El agente de WhatsApp creará borradores con `origen = whatsapp` para que ustedes los aprueben.
+
+## Toda reserva nace de una cotización
+
+- Ya no existe "Nueva reserva". En **Reservas**, el botón **Nueva cotización** abre una cotización en blanco.
+- Cuando el cliente confirma, en la cotización tocas **Reservó**: pide el anticipo, la cuenta donde llegó y el canal, y crea la reserva con el mismo total de la cotización. La reserva queda con la nota "Desde cotización N° x".
+- Si la cotización cambia después (más personas, otra habitación), tocas **Actualizar la reserva**: muestra qué cambia y conserva los pagos, las cenas, las notas y la postvisita.
+- Para corregir un dato suelto de la reserva (teléfono, canal, notas, fechas) usa **Editar** en el detalle de la reserva.
+- Los totales de las reservas y cotizaciones ya guardadas no se recalculan.
+
+## Habitaciones y tarifas (`src/configuracion/habitacionesConfig.js`)
+
+| Habitación | Pareja por noche | Capacidad |
+|---|---|---|
+| Mariposa | $210.000 | 5 |
+| Esmeralda | $210.000 | 4 |
+| Colibrí | $180.000 | 4 |
+| Orquídea | $180.000 | 4 |
+| Ancestros | $150.000 | 2 (no admite adicional) |
+
+- Persona adicional: $90.000 por noche ($65.000 de hospedaje + $25.000 de desayuno).
+- Una persona sola paga la tarifa de pareja.
+- Los menores de 5 no pagan, pero ocupan cupo. Capacidad total: 19 personas.
+- Los precios se cambian en **Precios → Habitaciones** (se guardan en Supabase, tabla `parametros`). Los costos quedan vacíos en el código porque el repo es público: se llenan en esa misma pestaña.
 
 ## Reglas del cálculo (`src/modulos/comercial/calculo.js`, con pruebas en `tests/cotizacion.test.js`)
 
@@ -22,3 +48,4 @@
 - El descuento se aplica a las actividades; el guía va aparte y es opcional.
 - Cada cotización guarda el precio y el costo del momento: si mañana cambia el catálogo, las cotizaciones viejas no cambian.
 - El costo y el margen solo se ven en el panel, nunca en el PDF.
+- Cada habitación es una línea `habitacion_noche`: precio por noche × noches. Al reservar, su costo pasa a egresos como "alojamiento".

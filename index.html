@@ -12,6 +12,16 @@
     <meta name="apple-mobile-web-app-title" content="Earth Park" />
     <meta name="description" content="Earth Park Dashboard — Gestión operativa y financiera de turismo ecológico en Macanal, Boyacá, Colombia" />
     <meta name="theme-color" content="#071a07" />
+    <script>
+      // Tema antes de React (sin parpadeo). La primera vez abre en claro. Ver src/compartido/utilidades/tema.js
+      (function () {
+        var t = "claro";
+        try { if (localStorage.getItem("ep_tema") === "oscuro") t = "oscuro"; } catch (e) {}
+        document.documentElement.dataset.tema = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", t === "claro" ? "#f6f3ea" : "#071a07");
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&family=Bree+Serif&family=Montserrat:wght@600;800&family=Poppins:wght@500;700&display=swap" rel="stylesheet" />

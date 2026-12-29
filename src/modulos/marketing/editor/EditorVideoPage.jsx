@@ -32,7 +32,7 @@ const ESTADO_UI = {
   error:              { texto: "Error",                 color: "text-red-300",     fondo: "rgba(239,68,68,0.10)",   borde: "rgba(239,68,68,0.25)" },
 };
 
-const tarjeta = { background: "rgba(10,22,6,0.6)", border: "1px solid rgba(77,142,30,0.18)" };
+const tarjeta = { background: "var(--tarjeta)", border: "1px solid var(--tarjeta-borde)", boxShadow: "var(--sombra-tarjeta)" };
 
 function Aviso({ children }) {
   return (
@@ -258,7 +258,7 @@ function NuevoPedido({ onCrear }) {
                       ? <img src={a.urlMiniatura} alt={a.nombre} loading="lazy" className="w-full h-full object-cover" />
                       : <div className="w-full h-full flex items-center justify-center"><ImageOff className="w-5 h-5 text-gray-600" /></div>}
                     {a.mimeType.startsWith("video/") && (
-                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-black/70 text-white flex items-center gap-1">
+                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-negro/70 text-blanco flex items-center gap-1">
                         <Film className="w-2.5 h-2.5" /> VIDEO
                       </span>
                     )}
@@ -426,7 +426,7 @@ export default function EditorVideoPage() {
 
   return (
     <div className="pt-16 pb-24 lg:pt-8 lg:pb-8 min-h-screen px-4 lg:px-8"
-      style={{ background: "linear-gradient(135deg, #050d03 0%, #091806 50%, #060f04 100%)" }}>
+      style={{ background: "var(--fondo-degradado)" }}>
       <div className="max-w-5xl mx-auto space-y-6">
 
         <div className="flex items-center gap-3 pt-2">

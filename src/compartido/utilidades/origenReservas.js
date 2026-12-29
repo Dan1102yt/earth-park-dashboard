@@ -9,6 +9,7 @@ export const CANALES_VENTA = [
   { id: "facebook", nombre: "Facebook" },
   { id: "google", nombre: "Google" },
   { id: "referido", nombre: "Referido" },
+  { id: "voz_a_voz", nombre: "Voz a voz" },
   { id: "repetido", nombre: "Cliente que repite" },
   { id: "aliado", nombre: "Aliado" },
   { id: "otro", nombre: "Otro" },
