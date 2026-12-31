@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { marcarPlan } from "../oficina/usePlan";
+import { buscarTrabajo, marcarEnProduccion } from "../guion/piezaPlan";
+import { bloquePlaneado, conservarPlaneado } from "../guion/desdePlan";
 import { enviarALu, captionCompleto } from "../oficina/instagram";
 import {
   ArrowLeft, Clapperboard, Sparkles, Loader2, AlertCircle, Play, Pause, RotateCcw, Download, Share2,
@@ -16,6 +17,7 @@ import { exportarVideo } from "../animado/exportar";
 import { listarVoces, generarVoz, construirPista, contextoAudio } from "../animado/voz";
 import { promptCine, revisarGuion, sinVideoIA } from "./cinePrompt";
 import { normalizarCine, dibujarFrameCine, tiempoClip, sinAsteriscos } from "./motorCine";
+import AvisoPieza from "../guion/AvisoPieza";
 import SelectorImagen from "./SelectorImagen";
 import {
   generarFotograma, animarFotograma, fotoDeDrive, guardarArchivo, cargarImagenRecurso, cargarVideoRecurso,
@@ -48,14 +50,15 @@ const IDEAS = [
 async function pedirGuion(workerUrl, tema, opciones) {
   const data = await llamarClaudeStream(workerUrl, {
     model: MODEL, max_tokens: 8000, system: SISTEMA_AGENTE,
-    messages: [{ role: "user", content: promptCine(tema, opciones) }],
+    messages: [{ role: "user", content: promptCine(tema, opciones) + bloquePlaneado(opciones.pieza, opciones.base) }],
   });
   const texto = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const g = extraerObjetoJSON(texto);
   if (!g?.escenas?.length) throw new Error("No se pudo interpretar el guion. Intenta de nuevo.");
   const { guion, cambios } = revisarGuion(g);
   if (cambios.length) console.info("[cine] guion corregido:", cambios.join(" · "));
-  return opciones.maxVideo > 0 ? guion : sinVideoIA(guion);
+  const listo = conservarPlaneado(guion, opciones.pieza, opciones.base);
+  return opciones.maxVideo > 0 ? listo : sinVideoIA(listo);
 }
 
 const narracionesDe = (g) => [
@@ -405,10 +408,10 @@ export default function CinePage() {
     try {
       setFase("Escribiendo el guion...");
       const categorias = (await obtenerCategorias()).map((c) => c.nombre);
-      const g = { ...(await pedirGuion(workerUrl, tema.trim(), { categorias, maxVideo: animarIA ? maxVideo : 0, dimension })), tema: color, dimension, costo: 0, referencias_sujeto: refsNuevas };
+      const g = { ...(await pedirGuion(workerUrl, tema.trim(), { categorias, maxVideo: animarIA ? maxVideo : 0, dimension, ...planeado })), tema: color, dimension, costo: 0, referencias_sujeto: refsNuevas, ...(planId ? { plan_id: planId } : {}) };
       const fila = await guardar("cine", tema.trim() || g.titulo, g);
       setFilaId(fila?.id || null);
-      if (planId && fila) await marcarPlan(planId, { estado: "en_produccion", resultado_id: fila.id });
+      if (planId && fila) await marcarEnProduccion(planId, fila.id);
       crudoRef.current = g; setCrudoState(g);
       audiosRef.current = []; setAudios([]); setEstado({});
       await storyboard();
@@ -431,15 +434,23 @@ export default function CinePage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Si la publicación del plan ya tiene guion, abrirlo
-  const resultadoId = params.get("resultado");
-  const abiertoRef = useRef(false);
+  // Pieza del plan: abrir lo que ya se hizo aquí, o partir de lo aprobado (y del guion hecho con otra herramienta)
+  const [planeado, setPlaneado] = useState({ pieza: null, base: null });
   useEffect(() => {
-    if (abiertoRef.current || !resultadoId) return;
-    const it = items.find((i) => i.id === resultadoId && i.modo === "cine");
-    if (it) { abiertoRef.current = true; abrir(it); }
+    if (!planId) return undefined;
+    let vivo = true;
+    window.scrollTo({ top: 0 });
+    setFase("Abriendo lo que ya se planeó...");
+    buscarTrabajo({ planId, modo: "cine" }).then(({ pieza, propio, base }) => {
+      if (!vivo) return;
+      setPlaneado({ pieza, base });
+      setTema(pieza.tema || "");
+      if (propio) abrir(propio);
+    }).catch((e) => vivo && setError(`No se pudo abrir la pieza del plan: ${e.message}`))
+      .finally(() => vivo && setFase(null));
+    return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resultadoId, items]);
+  }, [planId]);
 
   /* ─── Exportar ─── */
   const exportar = async () => {
@@ -539,6 +550,8 @@ export default function CinePage() {
         </div>
         <Link to="/marketing/animado" className="text-xs text-emerald-400 border border-emerald-800/60 px-3 py-1.5 rounded-lg">Modo ilustrado (gratis)</Link>
       </div>
+
+      <AvisoPieza {...planeado} />
 
       {/* Entrada */}
       <div className="rounded-xl p-4 space-y-3" style={tarjeta}>

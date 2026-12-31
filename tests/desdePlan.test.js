@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cineAGuion, respetarGancho, estaVacio } from "../src/modulos/marketing/guion/desdePlan";
+import { cineAGuion, aGuion, bloquePlaneado, conservarPlaneado, respetarGancho, estaVacio } from "../src/modulos/marketing/guion/desdePlan";
 import { promptGuionDelPlan } from "../src/modulos/marketing/guion/guionPrompt";
 import { promptCine, sinVideoIA } from "../src/modulos/marketing/cine/cinePrompt";
 import { armarLinea } from "../src/modulos/marketing/guion/linea";
@@ -41,6 +41,23 @@ describe("producir con guion lo ya planeado", () => {
     expect(p).toContain("Tiene un número en el ala");
     expect(p).toContain("Jardín (detalle): mariposa posada");
     expect(promptGuionDelPlan({ tema: "X", propuesta: null })).toContain("Tema: X");
+  });
+
+  it("cine y animados conservan el guion hecho con otra herramienta", () => {
+    const base = aGuion({ escenas: [{ locucion: "Uno dos" }, { locucion: "Tres" }, { locucion: "Reserva hoy", cierre: true }] }, "guion_propio");
+    expect(bloquePlaneado({ tema: "T" }, base)).toContain("1. Uno dos\n2. Tres\n- Narración del cierre: Reserva hoy");
+    const g = conservarPlaneado({ escenas: [{ narracion: "*Uno* dos" }, { narracion: "cambiado" }], cta: { palabra: "X", narracion: "otra" } }, null, base);
+    expect(g.escenas.map((e) => e.narracion)).toEqual(["*Uno* dos", "Tres"]);
+    expect(g.cta.narracion).toBe("Reserva hoy");
+    expect(() => conservarPlaneado({ escenas: [{ narracion: "a" }] }, null, base)).toThrow();
+  });
+
+  it("sin guion previo, cine y animados respetan el gancho aprobado", () => {
+    const pieza = { tema: "T", propuesta: { gancho: "Aquí volvieron" } };
+    expect(bloquePlaneado(pieza, null)).toContain("Aquí volvieron");
+    expect(conservarPlaneado({ escenas: [{ narracion: "otra" }] }, pieza, null).escenas[0].narracion).toBe("Aquí volvieron");
+    expect(bloquePlaneado(null, null)).toBe("");
+    expect(aGuion({ laminas: [] }, "carrusel")).toBeNull();
   });
 
   it("reconoce un proyecto vacío", () => {

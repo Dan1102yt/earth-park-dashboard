@@ -18,7 +18,7 @@ import { subirVideo, cargarVideo, prepararVideos, planosVisibles, urlVideo } fro
 import { dibujarFrameGuion, FORMATOS, POSICIONES, BANNER_INICIAL, textoBanner } from "./motorGuion";
 import { mezclar, leerMusica } from "./audio";
 import { promptOrdenarGuion, promptGuionDelPlan } from "./guionPrompt";
-import { cineAGuion, respetarGancho, estaVacio } from "./desdePlan";
+import { respetarGancho, estaVacio } from "./desdePlan";
 import { leerPieza, buscarTrabajo, marcarEnProduccion } from "./piezaPlan";
 import { enviarALu, captionCompleto } from "../oficina/instagram";
 import { SISTEMA_AGENTE } from "../agente/agentePrompts";
@@ -104,12 +104,12 @@ export default function GuionPropioPage() {
     let vivo = true;
     setOcupado("plan");
     window.scrollTo({ top: 0 }); // se llega desde abajo de la Oficina: que se vea primero la pieza
-    buscarTrabajo({ planId: planParam, cineId: cineParam }).then(({ pieza: p, proyecto: fila, cine }) => {
+    buscarTrabajo({ planId: planParam, origenId: cineParam, modo: MODO }).then(({ pieza: p, propio: fila, base: guionBase }) => {
       if (!vivo) return;
       setPieza(p);
       setPlanId(p?.id || null);
       if (fila) { setProyecto(structuredClone(fila.resultado)); setFilaId(fila.id); setAviso("Abrimos el video que ya tenías de esta pieza."); }
-      else if (cine) { setProyecto(cineAGuion(cine.resultado)); setAviso("Trajimos el mismo guion que ya tenías. Elige las fotos o videos de cada escena."); }
+      else if (guionBase) { setProyecto(guionBase); setAviso("Trajimos el mismo guion que ya tenías. Elige las fotos o videos de cada escena."); }
       else if (p) setProyecto((x) => ({ ...x, titulo: p.tema || x.titulo }));
       else setError("No se encontró ese guion.");
     }).catch((e) => vivo && setError(`No se pudo abrir la pieza del plan: ${e.message}`))

@@ -2,7 +2,7 @@
 
 Registro corto del porqué de las cosas. Agrega las nuevas arriba.
 
-- **2026-12 · Los videos del plan se producen con guion.** "Producir" abre Video con guion con lo ya aprobado; "Cine IA" queda como opción. Un guion hecho en cine se puede pasar a Video con guion sin reescribirlo.
+- **2026-12 · La herramienta se elige al producir.** "Producir" pregunta con qué hacer el video. Ninguna es la obligatoria, y todas parten de lo aprobado: cambiar de herramienta no cambia el guion.
 - **2026-12 · Escenas animadas con IA apagadas por defecto.** Cuestan por segundo: solo se animan si Oscar marca la casilla, y vuelve a estar apagada cada vez que se abre la página.
 - **2026-12 · Lista de entrega digital, sin papel.** El check in y el check out de cada habitación se chulean en el celular y quedan en la reserva (`datos.entregas`, sin tabla nueva), en vez de imprimir una hoja por habitación. Los ítems están en `src/modulos/hospedaje/entrega.js`.
 - **2026-12 · Hospedaje por habitación y noche.** Cada habitación tiene su tarifa de pareja y su capacidad (`src/configuracion/habitacionesConfig.js`); la persona adicional paga $90.000 (hospedaje + desayuno). Así el precio refleja la habitación que se vende y no se sobrevende: total 19 cupos. Las reservas y cotizaciones viejas conservan su total.

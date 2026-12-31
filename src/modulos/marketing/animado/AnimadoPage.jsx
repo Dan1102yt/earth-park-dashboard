@@ -1,8 +1,12 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { buscarTrabajo, marcarEnProduccion } from "../guion/piezaPlan";
+import { bloquePlaneado, conservarPlaneado } from "../guion/desdePlan";
+import AvisoPieza from "../guion/AvisoPieza";
+import { enviarALu, captionCompleto } from "../oficina/instagram";
 import {
   ArrowLeft, Film, Sparkles, Loader2, AlertCircle, Play, Pause, RotateCcw, Download,
-  Share2, Copy, Check, History, Trash2, BookOpen, Music, Mic, Volume2, VolumeX, RefreshCw, CheckCircle2,
+  Share2, Copy, Check, History, Trash2, BookOpen, Music, Mic, Volume2, VolumeX, RefreshCw, CheckCircle2, Send,
 } from "lucide-react";
 import { SISTEMA_AGENTE } from "../agente/agentePrompts";
 import { extraerObjetoJSON, llamarClaudeStream } from "../agente/agenteApi";
@@ -29,15 +33,15 @@ const IDEAS = [
 const leer = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const escribir = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 
-async function pedirGuion(workerUrl, tema, estilo) {
+async function pedirGuion(workerUrl, tema, estilo, { pieza = null, base = null } = {}) {
   const data = await llamarClaudeStream(workerUrl, {
     model: MODEL, max_tokens: 8000, system: SISTEMA_AGENTE,
-    messages: [{ role: "user", content: promptGuion(tema, estilo) }],
+    messages: [{ role: "user", content: promptGuion(tema, estilo) + bloquePlaneado(pieza, base) }],
   });
   const texto = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
   const guion = extraerObjetoJSON(texto);
   if (!guion?.escenas?.length) throw new Error("No se pudo interpretar el guion. Intenta de nuevo.");
-  return guion;
+  return conservarPlaneado(guion, pieza, base);
 }
 
 // Narraciones en orden: una por escena + la del cierre
@@ -129,7 +133,12 @@ function Reproductor({ guion, pista }) {
 /* ─── Página ──────────────────────────────────────────────── */
 export default function AnimadoPage() {
   const workerUrl = import.meta.env.VITE_WORKER_URL;
-  const [tema, setTema] = useState("");
+  const [params] = useSearchParams();
+  const planId = params.get("plan"); // viene de la Oficina IA (publicación aprobada)
+  const [planeado, setPlaneado] = useState({ pieza: null, base: null });
+  const [abriendo, setAbriendo] = useState(!!planId);
+  const [envio, setEnvio] = useState(null);
+  const [tema, setTema] = useState(params.get("tema") || "");
   const [estilo, setEstilo] = useState("bosque");
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(null);
@@ -186,7 +195,7 @@ export default function AnimadoPage() {
   }, [guion]);
 
   useEffect(() => () => { if (video?.url) URL.revokeObjectURL(video.url); }, [video]);
-  useEffect(() => { setVideo(null); }, [guion]);
+  useEffect(() => { setVideo(null); setEnvio(null); }, [guion]);
 
   const narrar = useCallback(async (g, soloIndice = null, id = filaId) => {
     if (!vozId) { setErrorVoz("Elige una voz primero."); return; }
@@ -221,12 +230,38 @@ export default function AnimadoPage() {
     setErrorVoz(null);
   };
 
+  // Pieza del plan: abrir lo que ya se hizo aquí, o partir de lo aprobado (y del guion hecho con otra herramienta)
+  useEffect(() => {
+    if (!planId) return undefined;
+    let vivo = true;
+    window.scrollTo({ top: 0 });
+    setAbriendo(true);
+    buscarTrabajo({ planId, modo: "video" }).then(({ pieza, propio, base }) => {
+      if (!vivo) return;
+      setPlaneado({ pieza, base });
+      setTema(pieza.tema || "");
+      if (propio) cargarGuion(propio.resultado, propio.id);
+    }).catch((e) => vivo && setError(`No se pudo abrir la pieza del plan: ${e.message}`))
+      .finally(() => vivo && setAbriendo(false));
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planId]);
+
+  const enviarLu = async () => {
+    setEnvio({ cargando: true });
+    try {
+      await enviarALu(planId, { tipo: "reel", archivos: [video.blob], caption: captionCompleto(crudo?.caption, crudo?.hashtags), tema: crudo?.titulo || tema, resultadoId: filaId });
+      setEnvio({ ok: true });
+    } catch (e) { setEnvio({ error: e.message }); }
+  };
+
   const generar = async () => {
     if (!workerUrl) { setError("VITE_WORKER_URL no está configurada."); return; }
     setCargando(true); setError(null);
     try {
-      const g = await pedirGuion(workerUrl, tema.trim(), estilo);
+      const g = { ...(await pedirGuion(workerUrl, tema.trim(), estilo, planeado)), ...(planId ? { plan_id: planId } : {}) };
       const fila = await guardar("video", tema.trim() || g.titulo, g);
+      if (planId && fila) await marcarEnProduccion(planId, fila.id);
       cargarGuion(g, fila?.id);
       setAudios([]);
       if (conVoz && vozId) await narrarConEstado(g, fila?.id);
@@ -286,7 +321,7 @@ export default function AnimadoPage() {
 
   const caption = crudo ? `${crudo.caption || ""}\n\n${(crudo.hashtags || []).join(" ")}`.trim() : "";
   const vozSel = voces.find((v) => v.id === vozId);
-  const ocupado = cargando || !!narrando || exportando != null;
+  const ocupado = abriendo || cargando || !!narrando || exportando != null;
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
@@ -299,6 +334,9 @@ export default function AnimadoPage() {
         </div>
         <Link to="/marketing/cine" className="text-xs text-fuchsia-300 border border-fuchsia-500/40 px-3 py-1.5 rounded-lg">Modo cinematográfico (IA)</Link>
       </div>
+
+      {abriendo && <p className="text-sm text-amber-300 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Abriendo lo que ya se planeó…</p>}
+      <AvisoPieza {...planeado} />
 
       {/* Entrada */}
       <div className="rounded-xl p-4 space-y-3" style={tarjeta}>
@@ -408,6 +446,13 @@ export default function AnimadoPage() {
                   <Download className="w-3.5 h-3.5" /> Descargar {video.extension.toUpperCase()}
                 </button>
                 <button onClick={exportar} className="px-3 py-2 rounded-lg text-xs text-gray-300 border border-emerald-900/50">Volver a exportar</button>
+                {planId && !envio?.ok && (
+                  <button onClick={enviarLu} disabled={envio?.cargando} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-emerald-950 bg-lime-300 disabled:opacity-50">
+                    {envio?.cargando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Enviar a Lu para publicar
+                  </button>
+                )}
+                {envio?.ok && <p className="w-full text-center text-xs text-lime-300">Lu ya lo tiene. Prográmalo en Marketing → Oficina IA, en "Plan aprobado".</p>}
+                {envio?.error && <p className="w-full text-center text-xs text-red-300">{envio.error}</p>}
               </div>
             ) : (
               <button onClick={exportar} disabled={!!narrando}
