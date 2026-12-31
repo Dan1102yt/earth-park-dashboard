@@ -2,18 +2,18 @@
 // Las habitaciones, su capacidad y su tarifa vienen de habitacionesConfig.js (editables en Precios → Habitaciones).
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Building2, Users, UserX, DollarSign, BedDouble, AlertTriangle, Hotel, CalendarDays, Shuffle, Check, X } from "lucide-react";
+import { Building2, Users, UserX, DollarSign, BedDouble, AlertTriangle, Hotel, CalendarDays } from "lucide-react";
 
 import { useReservas } from "../../compartido/contexto/ReservasContext";
 import { usePrecios } from "../../compartido/contexto/PreciosContext";
 import { formatCOP } from "../../compartido/utilidades/formatCOP";
 import { calcularHospedaje } from "../../compartido/utilidades/calcularHospedaje";
 import {
-  HABITACIONES, listaHabitaciones, capacidadTotal, ocupacionPorFecha, nochesEntre, sumarDias, repartir,
-  conflictosHabitaciones, revisarAsignacion, nombreHabitacion,
+  HABITACIONES, listaHabitaciones, capacidadTotal, ocupacionPorFecha, nochesEntre, sumarDias,
 } from "../../configuracion/habitacionesConfig";
 import MetricCard from "../../compartido/componentes/MetricCard";
 import PageHeader from "../../compartido/componentes/PageHeader";
+import HospedajeReserva from "./HospedajeReserva";
 
 // La tarifa antigua de esta pantalla vivía en el navegador; ahora sale de Precios → Habitaciones.
 const CLAVE_TARIFA_ANTIGUA = "earthpark_tarifa_alojamiento";
@@ -26,9 +26,11 @@ const etiquetaDia = (iso) => {
 };
 const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-xl px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:border-lime-400/60";
 
-/** Reservas con noches que todavía no tienen habitación (de hoy en adelante). */
-export const reservasSinAsignar = (reservas, hoy) => reservas.filter((r) =>
-  !r.es_historico && r.fecha_fin && r.fecha_fin > r.fecha_inicio && r.fecha_fin >= hoy && !(Array.isArray(r.habitaciones) && r.habitaciones.length));
+/** Reservas con noches que están en curso, por llegar o que salieron ayer (para cerrar el check out). */
+export const reservasConHospedaje = (reservas, hoy) => reservas
+  .filter((r) => !r.es_historico && r.fecha_fin && r.fecha_fin > r.fecha_inicio && r.fecha_fin >= sumarDias(hoy, -1))
+  .sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
+const sinHabitacion = (r) => !(Array.isArray(r.habitaciones) && r.habitaciones.length);
 
 export default function HospedajePage() {
   const { state, dispatch } = useReservas();
@@ -45,9 +47,9 @@ export default function HospedajePage() {
   const ocupacion = useMemo(() => ocupacionPorFecha(reservas), [reservas]);
   const habitaciones = listaHabitaciones(HABITACIONES, true);
 
-  // ── Sin asignar ──
-  const sinAsignar = useMemo(() => reservasSinAsignar(reservas, hoy).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio)), [reservas, hoy]);
-  const [asignando, setAsignando] = useState(null); // { reserva, lista }
+  // ── Reservas con hospedaje: habitaciones, personas y lista de entrega ──
+  const conHospedaje = useMemo(() => reservasConHospedaje(reservas, hoy), [reservas, hoy]);
+  const pendientes = conHospedaje.filter(sinHabitacion).length;
 
   // ── Simulador ──
   const [selectedId, setSelectedId] = useState(searchParams.get("reserva_id") || "");
@@ -57,19 +59,6 @@ export default function HospedajePage() {
   const capacidad = capacidadTotal();
   const maximo = Math.max(capacidad + 5, personas);
   const hospedaje = useMemo(() => calcularHospedaje(personas), [personas]);
-
-  const abrirAsignar = (r) => {
-    const noches = nochesEntre(r.fecha_inicio, r.fecha_fin).length;
-    const ocupadas = conflictosHabitaciones(habitaciones.map((h) => ({ id: h.id })), r.fecha_inicio, noches, reservas, r.reserva_id).map((c) => c.id);
-    const total = Number(r.total_personas) || 0;
-    const pagan = Math.max(0, Math.min(total, Number(r.personas_alojamiento) || total));
-    setAsignando({ reserva: r, lista: repartir({ pagan, menores5: total - pagan }, HABITACIONES, ocupadas).asignadas });
-  };
-  const guardarAsignacion = () => {
-    const r = { ...asignando.reserva, habitaciones: asignando.lista.filter((h) => h.id) };
-    dispatch({ type: "UPDATE_RESERVA", payload: r });
-    setAsignando(null);
-  };
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
@@ -112,31 +101,39 @@ export default function HospedajePage() {
         </div>
       </section>
 
-      {/* Sin asignar */}
+      {/* Reservas con hospedaje */}
       <section className="glass-card p-4 sm:p-5">
-        <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wider flex items-center gap-2 mb-3"><BedDouble className="w-4 h-4" /> Sin asignar ({sinAsignar.length})</h3>
-        {!sinAsignar.length ? (
-          <p className="text-sm text-gray-500">Todas las reservas con noche tienen habitación.</p>
+        <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wider flex items-center gap-2 mb-1"><BedDouble className="w-4 h-4" /> Reservas con hospedaje ({conHospedaje.length})</h3>
+        <p className="text-xs text-gray-400 mb-3">{pendientes ? `${pendientes} sin habitación. ` : ""}Asigna las habitaciones y toca cada una para chulear su lista de entrega.</p>
+        {!conHospedaje.length ? (
+          <p className="text-sm text-gray-500">No hay reservas con noche de hoy en adelante.</p>
         ) : (
-          <div className="space-y-2">
-            {sinAsignar.map((r) => (
-              <div key={r.reserva_id} className="rounded-xl bg-black/20 border border-emerald-900/60 p-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="min-w-0">
-                    <p className="text-sm text-white font-semibold truncate">{r.cliente}</p>
-                    <p className="text-xs text-gray-400">{r.fecha_inicio} → {r.fecha_fin} · {r.total_personas} personas · {r.plan}</p>
-                  </div>
-                  {asignando?.reserva.reserva_id !== r.reserva_id && (
-                    <button onClick={() => abrirAsignar(r)} className="btn-secondary text-sm flex items-center gap-1.5"><Shuffle className="w-4 h-4" /> Asignar</button>
-                  )}
+          <div className="grid md:grid-cols-2 gap-3 items-start">
+            {conHospedaje.map((r) => (
+              <div key={r.reserva_id} className="rounded-xl border border-emerald-900/60 p-3 space-y-3 min-w-0">
+                <div>
+                  <p className="text-sm text-white font-semibold truncate">{r.cliente}</p>
+                  <p className="text-xs text-gray-400">{r.fecha_inicio} → {r.fecha_fin} · {r.total_personas} personas</p>
                 </div>
-                {asignando?.reserva.reserva_id === r.reserva_id && (
-                  <Asignacion asignando={asignando} setAsignando={setAsignando} reservas={reservas} onGuardar={guardarAsignacion} />
-                )}
+                <HospedajeReserva reserva={r} onCambiar={(n) => dispatch({ type: "UPDATE_RESERVA", payload: n })} />
               </div>
             ))}
           </div>
         )}
+      </section>
+
+      {/* Camas de cada habitación */}
+      <section className="glass-card p-4 sm:p-5">
+        <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wider flex items-center gap-2 mb-3"><Hotel className="w-4 h-4" /> Habitaciones y camas</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {habitaciones.map((h) => (
+            <div key={h.id} className="rounded-xl border border-emerald-900/60 bg-black/10 p-3">
+              <p className="text-sm font-semibold text-white">{h.nombre}</p>
+              <p className="text-xs text-gray-300 mt-1">{h.camas}</p>
+              <p className="text-xs text-gray-500 mt-1">Hasta {h.capacidad} personas</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Simulador */}
@@ -187,44 +184,6 @@ export default function HospedajePage() {
           <p className="mt-4 text-sm text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />{hospedaje.alerta_externos.mensaje}</p>
         )}
       </section>
-    </div>
-  );
-}
-
-function Asignacion({ asignando, setAsignando, reservas, onGuardar }) {
-  const { reserva, lista } = asignando;
-  const noches = nochesEntre(reserva.fecha_inicio, reserva.fecha_fin).length;
-  const total = Number(reserva.total_personas) || 0;
-  const pagan = Math.max(0, Math.min(total, Number(reserva.personas_alojamiento) || total));
-  const avisos = revisarAsignacion(lista, { pagan, menores5: total - pagan });
-  const conflictos = conflictosHabitaciones(lista, reserva.fecha_inicio, noches, reservas, reserva.reserva_id);
-  const poner = (l) => setAsignando({ ...asignando, lista: l });
-  const libres = listaHabitaciones(HABITACIONES, true).filter((h) => !lista.some((a) => a.id === h.id));
-  return (
-    <div className="mt-3 space-y-2">
-      {lista.map((a, i) => (
-        <div key={a.id} className="grid grid-cols-[1fr_80px_80px_36px] gap-2 items-end">
-          <p className="text-sm text-gray-200 pb-2">{nombreHabitacion(a.id)}</p>
-          <label className="block"><span className="text-[11px] text-gray-400">Pagan</span>
-            <input type="number" min={0} className={campo} value={a.pagan} onChange={(e) => poner(lista.map((x, j) => (j === i ? { ...x, pagan: Math.max(0, Number(e.target.value) || 0) } : x)))} /></label>
-          <label className="block"><span className="text-[11px] text-gray-400">Menores 5</span>
-            <input type="number" min={0} className={campo} value={a.menores5} onChange={(e) => poner(lista.map((x, j) => (j === i ? { ...x, menores5: Math.max(0, Number(e.target.value) || 0) } : x)))} /></label>
-          <button onClick={() => poner(lista.filter((_, j) => j !== i))} className="p-2 text-gray-400 hover:text-red-400" aria-label="Quitar"><X className="w-4 h-4" /></button>
-        </div>
-      ))}
-      {libres.length > 0 && (
-        <select className={campo} value="" onChange={(e) => e.target.value && poner([...lista, { id: e.target.value, pagan: 0, menores5: 0 }])}>
-          <option value="">Agregar habitación…</option>
-          {libres.map((h) => <option key={h.id} value={h.id}>{h.nombre} · hasta {h.capacidad}</option>)}
-        </select>
-      )}
-      {[...avisos, ...conflictos.map((c) => `${nombreHabitacion(c.id)} ya está ocupada la noche del ${c.noche} por ${c.reserva.cliente}`)].map((x) => (
-        <p key={x} className="text-xs text-amber-300 flex items-start gap-1.5"><AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />{x}</p>
-      ))}
-      <div className="flex gap-2 justify-end">
-        <button onClick={() => setAsignando(null)} className="btn-secondary text-sm">Cancelar</button>
-        <button onClick={onGuardar} disabled={!lista.length} className="btn-primary text-sm flex items-center gap-1.5 disabled:opacity-40"><Check className="w-4 h-4" /> Guardar</button>
-      </div>
     </div>
   );
 }

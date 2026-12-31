@@ -12,11 +12,11 @@
 
 export const HABITACIONES = {
   habitaciones: {
-    mariposa:  { id: "mariposa",  nombre: "Mariposa",  precio_pareja: 210000, capacidad: 5, camas: "2 dobles + 1 sencilla",             admite_adicional: true,  activa: true, orden: 1, costo: null },
-    esmeralda: { id: "esmeralda", nombre: "Esmeralda", precio_pareja: 210000, capacidad: 4, camas: "1 doble + 2 sencillas en altillo", admite_adicional: true,  activa: true, orden: 2, costo: null },
-    colibri:   { id: "colibri",   nombre: "Colibrí",   precio_pareja: 180000, capacidad: 4, camas: "1 doble + 2 sencillas en altillo", admite_adicional: true,  activa: true, orden: 3, costo: null },
-    orquidea:  { id: "orquidea",  nombre: "Orquídea",  precio_pareja: 180000, capacidad: 4, camas: "1 doble + 2 sencillas en altillo", admite_adicional: true,  activa: true, orden: 4, costo: null },
-    ancestros: { id: "ancestros", nombre: "Ancestros", precio_pareja: 150000, capacidad: 2, camas: "1 doble",                          admite_adicional: false, activa: true, orden: 5, costo: null },
+    mariposa:  { id: "mariposa",  nombre: "Mariposa",  precio_pareja: 210000, capacidad: 5, camas: "2 camas dobles + 1 sencilla", camas_dobles: 2, camas_sencillas: 1, admite_adicional: true,  activa: true, orden: 1, costo: null },
+    esmeralda: { id: "esmeralda", nombre: "Esmeralda", precio_pareja: 210000, capacidad: 4, camas: "1 cama doble + 2 sencillas en el altillo", camas_dobles: 1, camas_sencillas: 2, admite_adicional: true,  activa: true, orden: 2, costo: null },
+    colibri:   { id: "colibri",   nombre: "Colibrí",   precio_pareja: 180000, capacidad: 4, camas: "1 cama doble + 2 sencillas en el altillo", camas_dobles: 1, camas_sencillas: 2, admite_adicional: true,  activa: true, orden: 3, costo: null },
+    orquidea:  { id: "orquidea",  nombre: "Orquídea",  precio_pareja: 180000, capacidad: 4, camas: "1 cama doble + 2 sencillas en el altillo", camas_dobles: 1, camas_sencillas: 2, admite_adicional: true,  activa: true, orden: 4, costo: null },
+    ancestros: { id: "ancestros", nombre: "Ancestros", precio_pareja: 150000, capacidad: 2, camas: "1 cama doble", camas_dobles: 1, camas_sencillas: 0, admite_adicional: false, activa: true, orden: 5, costo: null },
   },
   // Persona adicional (de la tercera en adelante), por noche
   adicional: { hospedaje: 65000, desayuno: 25000, costo: null },

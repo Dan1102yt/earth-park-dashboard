@@ -26,6 +26,14 @@
 - Para corregir un dato suelto de la reserva (teléfono, canal, notas, fechas) usa **Editar** en el detalle de la reserva.
 - Los totales de las reservas y cotizaciones ya guardadas no se recalculan.
 
+## Habitaciones de la reserva y lista de entrega
+
+En el detalle de cada reserva con noche (y en **Hospedaje → Reservas con hospedaje**):
+
+- **Asignar habitaciones**: eliges cuáles se ocupan y cuántas personas van en cada una. Avisa si se pasa la capacidad, si queda gente sin habitación o si ya está ocupada.
+- **Lista de entrega**: toca una habitación. En *Check in* chuleas lo que se entrega; en *Check out*, cada ítem queda como *Recibido* o *Falta*. Puedes cambiar cantidades, anotar novedades y agregar ítems. Las cantidades de ropa de cama y toallas de cuerpo son una sugerencia según las camas y las personas.
+- Cada toque se guarda en la nube. Si dos personas marcan la misma reserva a la vez desde equipos distintos, gana lo último que se guarde: que la llene una sola persona.
+
 ## Habitaciones y tarifas (`src/configuracion/habitacionesConfig.js`)
 
 | Habitación | Pareja por noche | Capacidad |

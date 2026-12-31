@@ -14,7 +14,7 @@ import ConfirmDialog from "../../compartido/componentes/ConfirmDialog";
 import EmptyState from "../../compartido/componentes/EmptyState";
 import ImportarDatos from "../../compartido/componentes/ImportarDatos";
 import EditarReserva from "./EditarReserva";
-import { nombreHabitacion } from "../../configuracion/habitacionesConfig";
+import HospedajeReserva from "../hospedaje/HospedajeReserva";
 import { nombreCanal } from "../../compartido/utilidades/origenReservas";
 import { MODELO_CLAUDE } from "../../configuracion/modelosIA";
 import {
@@ -515,12 +515,6 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                   <span className="text-gray-500">Plan</span>
                   <Badge variant="info">{selectedReserva.plan === "noche_desayuno" ? "Noche con desayuno" : selectedReserva.plan}</Badge>
                 </div>
-                {selectedReserva.habitaciones?.length > 0 && (
-                  <div className="flex justify-between gap-3">
-                    <span className="text-gray-500">Habitaciones</span>
-                    <span className="text-gray-300 text-right">{selectedReserva.habitaciones.map((h) => `${nombreHabitacion(h.id)} (${(h.pagan || 0) + (h.menores5 || 0)})`).join(", ")}</span>
-                  </div>
-                )}
                 {(selectedReserva.n_hamburguesa > 0 || selectedReserva.n_pechuga > 0) && (
                   <div className="flex justify-between">
                     <span className="text-gray-500">Cenas</span>
@@ -565,6 +559,10 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                   </div>
                 )}
               </div>
+
+              {/* Habitaciones, personas en cada una y lista de entrega */}
+              <HospedajeReserva key={selectedReserva.reserva_id} reserva={selectedReserva}
+                onCambiar={(r) => { dispatch({ type: "UPDATE_RESERVA", payload: r }); setSelectedReserva(r); }} />
 
               {/* Ingresos — different display for historical vs regular */}
               {selectedReserva.es_historico ? (
