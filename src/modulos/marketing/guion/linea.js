@@ -62,7 +62,8 @@ export function armarLinea(proyecto, voces = []) {
 /** Una escena guarda fotos como texto ("cotizacion/lancha.jpg", "drive:…") y videos como objeto. */
 export function normalizarMedio(m) {
   if (typeof m === "string") return { tipo: "foto", ref: m };
-  if (m?.tipo === "video") return { tipo: "video", ref: m.ref, inicio: Math.max(0, Number(m.inicio) || 0), dur: Number(m.dur) || 0, nombre: m.nombre || "" };
+  if (m?.tipo === "video") return { tipo: "video", ref: m.ref, inicio: Math.max(0, Number(m.inicio) || 0), dur: Number(m.dur) || 0, nombre: m.nombre || "",
+    ...(m.audio ? { audio: true, volumen: Math.max(0, Math.min(1, Number(m.volumen ?? 1))) } : {}) };
   return { tipo: "foto", ref: m?.ref || "" };
 }
 
@@ -70,6 +71,37 @@ export function normalizarMedio(m) {
 export const tiempoPorMedio = (duracionEscena, cantidad) => duracionEscena / Math.max(1, cantidad);
 
 export const VELOCIDAD_MIN = 0.7; // si el clip no alcanza, se pone hasta 30 % más lento y luego se congela
+
+/** Velocidad del clip en su plano. Con audio original va siempre normal, para que las voces no se deformen ni se desfasen. */
+export function velocidadClip(plano) {
+  const v = plano.video;
+  if (v.audio) return 1;
+  const disponible = Math.max(0.1, (v.dur || 0) - v.inicio);
+  return Math.min(1, Math.max(VELOCIDAD_MIN, disponible / plano.duracion));
+}
+
+/**
+ * Pedazos de audio original que suenan en el video: [{ ref, desde (segundo del clip), inicio, dur, volumen }].
+ * Se dejan seguir durante el fundido con la toma siguiente, para que no se corten en seco.
+ */
+export function tramosAudio(linea) {
+  return linea.planos.filter((p) => p.video?.audio).map((p) => {
+    const cola = p.inicio + p.duracion < linea.total - 0.01 ? FUNDIDO : 0;
+    const queda = p.video.dur ? p.video.dur - p.video.inicio : Infinity;
+    return { ref: p.video.ref, desde: p.video.inicio, inicio: p.inicio, dur: Math.min(p.duracion + cola, queda), volumen: p.video.volumen };
+  }).filter((x) => x.dur > 0.05 && x.volumen > 0);
+}
+
+/** Une los tramos [ini, fin] que se tocan o casi se tocan, en orden (para subir y bajar el volumen una sola vez). */
+export function unirTramos(tramos, espacio = 0.5) {
+  const out = [];
+  for (const [a, b] of [...tramos].sort((x, y) => x[0] - y[0])) {
+    const u = out[out.length - 1];
+    if (u && a - u[1] <= espacio) u[1] = Math.max(u[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
 
 /**
  * Segundo del clip que se ve en el instante t.
@@ -80,9 +112,7 @@ export function tiempoEnClip(plano, t) {
   if (!v) return 0;
   const lt = Math.max(0, t - plano.inicio);
   const dur = v.dur || 0;
-  const disponible = Math.max(0.1, dur - v.inicio);
-  const vel = Math.min(1, Math.max(VELOCIDAD_MIN, disponible / plano.duracion));
-  return Math.min(v.inicio + lt * vel, Math.max(0, dur - 0.05));
+  return Math.min(v.inicio + lt * velocidadClip(plano), Math.max(0, dur - 0.05));
 }
 
 /** ¿Alcanza el clip para el tiempo que necesita? → { alcanza, falta } */

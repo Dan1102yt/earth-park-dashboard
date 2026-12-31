@@ -2,6 +2,7 @@
 
 Registro corto del porqué de las cosas. Agrega las nuevas arriba.
 
+- **2026-12 · Audio original de los videos, a elección.** En Video con guion cada video entra en silencio, salvo que se marque la casilla en su tramo. Con audio va a velocidad normal (sin ponerse lento), la música baja sola y el narrador siempre queda por encima.
 - **2026-12 · La herramienta se elige al producir.** "Producir" pregunta con qué hacer el video. Ninguna es la obligatoria, y todas parten de lo aprobado: cambiar de herramienta no cambia el guion.
 - **2026-12 · Escenas animadas con IA apagadas por defecto.** Cuestan por segundo: solo se animan si Oscar marca la casilla, y vuelve a estar apagada cada vez que se abre la página.
 - **2026-12 · Lista de entrega digital, sin papel.** El check in y el check out de cada habitación se chulean en el celular y quedan en la reserva (`datos.entregas`, sin tabla nueva), en vez de imprimir una hoja por habitación. Los ítems están en `src/modulos/hospedaje/entrega.js`.

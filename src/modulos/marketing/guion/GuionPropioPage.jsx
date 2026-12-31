@@ -2,7 +2,7 @@
 // para cada escena, se genera la voz, se agrega música y se descarga en 9:16 y 16:9.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Play, Pause, Mic, Music, Download, Plus, Trash2, Wand2, Save, FileText, X, ImagePlus, Loader2, Film, Scissors, Send } from "lucide-react";
+import { ArrowLeft, Play, Pause, Mic, Music, Download, Plus, Trash2, Wand2, Save, FileText, X, ImagePlus, Loader2, Film, Scissors, Send, Volume2 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { listarVoces, generarVoz, contextoAudio } from "../animado/voz";
 import { exportarVideo } from "../animado/exportar";
@@ -13,10 +13,10 @@ import ElegirFoto from "../../comercial/ElegirFoto";
 import ExploradorDrive from "../comun/ExploradorDrive";
 import { urlFoto, cargarEmpresa } from "../../comercial/datos";
 import { completarEmpresa } from "../../comercial/empresa";
-import { armarLinea, vozVigente, aReloj, aSegundos, normalizarMedio, tiempoEnClip, tiempoPorMedio, revisarTramo, VELOCIDAD_MIN, insertarEscena } from "./linea";
+import { armarLinea, vozVigente, aReloj, aSegundos, normalizarMedio, tiempoEnClip, tiempoPorMedio, revisarTramo, velocidadClip, insertarEscena } from "./linea";
 import { subirVideo, cargarVideo, prepararVideos, planosVisibles, urlVideo } from "./medios";
 import { dibujarFrameGuion, FORMATOS, POSICIONES, BANNER_INICIAL, textoBanner } from "./motorGuion";
-import { mezclar, leerMusica } from "./audio";
+import { mezclar, leerMusica, audioDeVideo } from "./audio";
 import { promptOrdenarGuion, promptGuionDelPlan } from "./guionPrompt";
 import { respetarGancho, estaVacio } from "./desdePlan";
 import { leerPieza, buscarTrabajo, marcarEnProduccion } from "./piezaPlan";
@@ -201,7 +201,7 @@ export default function GuionPropioPage() {
     try {
       const ac = contextoAudio();
       await ac.resume();
-      const pista = await mezclar(linea, musica?.buffer, volumen);
+      const pista = await mezclar(linea, musica?.buffer, volumen, videos);
       const fuente = ac.createBufferSource();
       fuente.buffer = pista;
       fuente.connect(ac.destination);
@@ -221,9 +221,9 @@ export default function GuionPropioPage() {
           const v = videos.get(p.video.ref);
           if (!v?.el) return;
           const objetivo = tiempoEnClip(p, ahora);
-          const disponible = Math.max(0.1, (p.video.dur || v.dur) - p.video.inicio);
-          v.el.playbackRate = Math.min(1, Math.max(VELOCIDAD_MIN, disponible / p.duracion));
-          if (Math.abs(v.el.currentTime - objetivo) > 0.25) v.el.currentTime = objetivo;
+          v.el.playbackRate = velocidadClip(p);
+          // Con audio original se corrige antes, para que la boca y la voz vayan juntas
+          if (Math.abs(v.el.currentTime - objetivo) > (p.video.audio ? 0.12 : 0.25)) v.el.currentTime = objetivo;
           if (v.el.paused && objetivo < (p.video.dur || v.dur) - 0.1) v.el.play().catch(() => {});
         });
         dibujarFrameGuion(ctx, linea, ahora, rec);
@@ -336,7 +336,7 @@ export default function GuionPropioPage() {
     setProgreso(0);
     try {
       const f = FORMATOS[clave];
-      const pista = await mezclar(linea, musica?.buffer, volumen);
+      const pista = await mezclar(linea, musica?.buffer, volumen, videos);
       const recExp = { ...rec, W: f.ancho, H: f.alto };
       const r = await exportarVideo(linea, pista, setProgreso, { dibujar: (ctx, g, tt) => dibujarFrameGuion(ctx, g, tt, recExp), preparar: (tt) => prepararVideos(linea, tt, videos), ancho: f.ancho, alto: f.alto });
       if (clave === "vertical") { setExportado(r.blob); setEnvio(null); }
@@ -389,9 +389,9 @@ export default function GuionPropioPage() {
     } catch (e) { setError(`Video: ${e.message}`); setAviso(""); }
     setOcupado("");
   };
-  const guardarRecorte = (inicio) => {
+  const guardarRecorte = (inicio, audio, volumenClip) => {
     const { escena, k, medio } = recortando;
-    const nuevo = { ...medio, inicio };
+    const nuevo = { ...medio, inicio, audio, volumen: volumenClip };
     const fotos = [...(proyecto.escenas[escena].fotos || [])];
     if (k == null) fotos.push(nuevo); else fotos[k] = nuevo;
     cambiarEscena(escena, { fotos });
@@ -513,7 +513,7 @@ export default function GuionPropioPage() {
                           <button onClick={() => setRecortando({ escena: i, k, medio: m })} className="w-full h-full block" title="Elegir el tramo">
                             <video src={urlVideo(m.ref) ? `${urlVideo(m.ref)}#t=${m.inicio}` : undefined} muted playsInline preload="metadata" className="w-full h-full object-cover bg-black" />
                             <span className="absolute bottom-0 inset-x-0 bg-negro/70 text-[10px] text-blanco flex items-center justify-center gap-1 py-0.5">
-                              <Scissors className="w-2.5 h-2.5" /> {aReloj(m.inicio)}–{aReloj(m.inicio + necesita)}
+                              {m.audio ? <Volume2 className="w-2.5 h-2.5" aria-label="Con audio original" /> : <Scissors className="w-2.5 h-2.5" />} {aReloj(m.inicio)}–{aReloj(m.inicio + necesita)}
                             </span>
                           </button>
                         ) : (
@@ -688,6 +688,10 @@ function PegarGuion({ ocupado, onListo, onCerrar }) {
  */
 function RecortarVideo({ medio, video, necesita, escena, onGuardar, onCerrar }) {
   const [inicio, setInicio] = useState(medio.inicio || 0);
+  const [audio, setAudio] = useState(!!medio.audio);
+  const [vol, setVol] = useState(medio.volumen ?? 1);
+  const [leyendo, setLeyendo] = useState(false);
+  const [errorAudio, setErrorAudio] = useState("");
   const ref = useRef(null);
   const dur = medio.dur || video?.dur || 0;
   const maximo = Math.max(0, dur - necesita);
@@ -696,6 +700,23 @@ function RecortarVideo({ medio, video, necesita, escena, onGuardar, onCerrar }) 
   const pct = (x) => `${dur ? (x / dur) * 100 : 0}%`;
 
   useEffect(() => { if (ref.current && Math.abs(ref.current.currentTime - inicio) > 0.05 && ref.current.paused) ref.current.currentTime = inicio; }, [inicio]);
+
+  useEffect(() => { if (ref.current) ref.current.volume = vol; }, [vol]);
+
+  // Al marcar la casilla se comprueba de una vez que el video sí trae audio
+  const cambiarAudio = async (activar) => {
+    setErrorAudio("");
+    if (!activar) { setAudio(false); return; }
+    setLeyendo(true);
+    try {
+      if (!video?.el) throw new Error("sin cargar");
+      await audioDeVideo(video);
+      setAudio(true);
+    } catch {
+      setErrorAudio(video?.el ? "Este video no trae audio, o este navegador no lo puede leer." : "El video todavía está cargando. Intenta en un momento.");
+    }
+    setLeyendo(false);
+  };
 
   const verTramo = () => {
     const el = ref.current;
@@ -717,7 +738,7 @@ function RecortarVideo({ medio, video, necesita, escena, onGuardar, onCerrar }) 
           </div>
           <button onClick={onCerrar} className="text-gray-300 p-2 -m-2" aria-label="Cerrar"><X className="w-6 h-6" /></button>
         </div>
-        <video ref={ref} src={src} muted playsInline className="w-full max-h-[50vh] rounded-xl bg-black object-contain" />
+        <video ref={ref} src={src} muted={!audio} playsInline className="w-full max-h-[50vh] rounded-xl bg-black object-contain" />
         <div className="relative h-8 rounded-lg bg-white/10 overflow-hidden">
           <div className="absolute inset-y-0 bg-lime-400/40 border-x-2 border-lime-400" style={{ left: pct(Math.min(inicio, maximo)), width: pct(Math.min(necesita, dur)) }} />
           <span className="absolute left-2 top-1.5 text-[11px] text-gray-300">0:00</span>
@@ -726,12 +747,28 @@ function RecortarVideo({ medio, video, necesita, escena, onGuardar, onCerrar }) 
         <input type="range" min={0} max={maximo} step={0.1} value={Math.min(inicio, maximo)} onChange={(e) => setInicio(Number(e.target.value))} className="w-full accent-lime-400" disabled={maximo <= 0} />
         <p className="text-sm text-gray-200 text-center">Usa del <b>{aReloj(Math.min(inicio, maximo))}</b> al <b>{aReloj(Math.min(inicio, maximo) + Math.min(necesita, dur))}</b> del video</p>
         {!alcanza && (
-          <p className="text-xs text-amber-300">El video dura {dur.toFixed(1)} s y la escena necesita {necesita.toFixed(1)} s (faltan {falta.toFixed(1)} s). Se pondrá un poco más lento y el final se queda quieto. Si prefieres, acorta la escena o agrega otra foto o video.</p>
+          <p className="text-xs text-amber-300">El video dura {dur.toFixed(1)} s y la escena necesita {necesita.toFixed(1)} s (faltan {falta.toFixed(1)} s). {audio ? "El final se queda quieto y sin sonido." : "Se pondrá un poco más lento y el final se queda quieto."} Si prefieres, acorta la escena o agrega otra foto o video.</p>
         )}
+        <div className="rounded-lg border border-emerald-900/60 p-3 space-y-2">
+          <label className="flex items-center gap-2 text-sm text-gray-200">
+            <input type="checkbox" className="accent-lime-400" checked={audio} disabled={leyendo} onChange={(e) => cambiarAudio(e.target.checked)} />
+            Usar el audio original del video {leyendo && <Loader2 className="w-4 h-4 animate-spin" />}
+          </label>
+          {audio && (
+            <>
+              <label className="flex items-center gap-2 text-xs text-gray-400">Volumen
+                <input type="range" min={0.1} max={1} step={0.05} value={vol} onChange={(e) => setVol(Number(e.target.value))} className="flex-1 accent-lime-400" />
+                <span className="w-10 text-right">{Math.round(vol * 100)} %</span>
+              </label>
+              <p className="text-[11px] text-gray-400">Suena solo este tramo: si la frase queda cortada, alarga el tiempo de la escena. La música baja sola, y si la escena tiene locución, este audio baja mientras habla el narrador.</p>
+            </>
+          )}
+          {errorAudio && <p className="text-xs text-amber-300">{errorAudio}</p>}
+        </div>
         <p className="text-[11px] text-gray-500">Si después generas la voz y la escena se alarga, el tramo se alarga solo desde el mismo punto de inicio.</p>
         <div className="flex gap-2">
           <button onClick={verTramo} className="btn-secondary flex-1 !py-2 text-sm flex items-center justify-center gap-1.5"><Play className="w-4 h-4" /> Ver tramo</button>
-          <button onClick={() => onGuardar(Math.min(inicio, maximo))} className="btn-primary flex-1 !py-2 text-sm">Usar este tramo</button>
+          <button onClick={() => onGuardar(Math.min(inicio, maximo), audio, vol)} disabled={leyendo} className="btn-primary flex-1 !py-2 text-sm">Usar este tramo</button>
         </div>
       </div>
     </div>,

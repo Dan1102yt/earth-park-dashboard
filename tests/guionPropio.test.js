@@ -125,3 +125,33 @@ describe("insertar escena entre escenas", () => {
     expect(insertarEscena(base, 2)[2]).toMatchObject({ desde: "00:12", hasta: "00:18" });
   });
 });
+
+import { velocidadClip, tramosAudio, unirTramos } from "../src/modulos/marketing/guion/linea";
+
+describe("audio original de los videos", () => {
+  const clip = (x) => ({ tipo: "video", ref: "v.mp4", inicio: 2, dur: 30, ...x });
+  const linea = (...escenas) => armarLinea({ escenas: escenas.map((fotos, i) => ({ desde: i * 6, hasta: i * 6 + 6, fotos })) });
+
+  it("solo suena si se activó, y desde el tramo elegido", () => {
+    expect(tramosAudio(linea([clip()]))).toEqual([]);
+    expect(tramosAudio(linea([clip()], [clip({ audio: true })]))).toEqual([{ ref: "v.mp4", desde: 2, inicio: 6, dur: 6, volumen: 1 }]);
+  });
+
+  it("sigue durante el fundido con la toma siguiente, sin pasarse del final del clip", () => {
+    expect(tramosAudio(linea([clip({ audio: true, volumen: 0.5 })], ["f.jpg"]))[0]).toMatchObject({ dur: 6.45, volumen: 0.5 });
+    expect(tramosAudio(linea([clip({ audio: true, dur: 5 })], ["f.jpg"]))[0].dur).toBe(3);
+  });
+
+  it("con audio no se pone lento: va a velocidad normal y se congela", () => {
+    const con = linea([clip({ audio: true, inicio: 0, dur: 4 })]).planos[0];
+    const sin = linea([clip({ inicio: 0, dur: 4 })]).planos[0];
+    expect(velocidadClip(con)).toBe(1);
+    expect(velocidadClip(sin)).toBe(0.7);
+    expect(tiempoEnClip(con, 3)).toBe(3);
+    expect(tiempoEnClip(con, 6)).toBeCloseTo(3.95);
+  });
+
+  it("une los tramos seguidos para bajar la música una sola vez", () => {
+    expect(unirTramos([[6, 9], [0, 3], [3.2, 5], [1, 2]])).toEqual([[0, 5], [6, 9]]);
+  });
+});
