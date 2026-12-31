@@ -35,7 +35,7 @@ FORMATO DOCUMENTAL (manda sobre lo anterior si hay conflicto):
 - "transicion": mitad de las escenas "corte" (ritmo de documental) y el resto variadas según la historia ("fundido",
   "tinta", "luz", "desenfoque", "zoom", "negro", "barrido"…). "clima" cuando sume atmósfera (también suena: lluvia,
   viento, grillos).
-- "video" en las ${maxVideo} escenas con más movimiento (vuelo, salto, eclosión, lluvia…); el resto "imagen" con cámara lenta.
+- ${maxVideo > 0 ? `"video" en las ${maxVideo} escenas con más movimiento (vuelo, salto, eclosión, lluvia…); el resto "imagen" con cámara lenta.` : 'Ninguna escena usa "video": todas son "imagen" (o "foto") con cámara lenta.'}
 - Tono de narrador de documental: pausado, asombro, frases que enganchan ("Pero aquí viene lo increíble…").`;
 }
 
@@ -65,8 +65,8 @@ VISUALES — cada escena tiene "visual":
 - "estilo_visual" (uno para todo el video, en inglés). ${ESTILOS[dimension] || ESTILOS["3d"]}
   Si el tema es de naturaleza o del Valle de Tenza, un mundo natural estilizado (montañas, embalse, bosque) le queda bien.
 - "modo":
-  · "video": la escena se anima con IA (cuesta más). Úsalo SOLO en las ${maxVideo} escenas más importantes
-    (siempre la primera, el gancho; y los momentos de mayor impacto o movimiento).
+${maxVideo > 0 ? `  · "video": la escena se anima con IA (cuesta más). Úsalo SOLO en las ${maxVideo} escenas más importantes
+    (siempre la primera, el gancho; y los momentos de mayor impacto o movimiento).` : '  · PROHIBIDO "video": Oscar no activó las escenas animadas con IA.'}
   · "imagen": imagen IA con movimiento de cámara (barata). Para el resto de escenas.
   · "foto": foto REAL de Earth Park. OBLIGATORIO cuando la escena muestra el parque, sus cabañas, su comida, su embalse o
     sus actividades (nunca muestres Earth Park con imágenes inventadas). ${categorias.length ? `Pon en "categoria_foto" uno de: ${categorias.join(" | ")}.` : ""}
@@ -106,9 +106,14 @@ DATOS ENCIMA (opcional, máximo ${dimension === "2d" ? 4 : 3} por escena) — "d
 Úsalos solo cuando refuercen lo que dice el narrador, y con las MISMAS cifras que dice la narración.
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin bloques de código:
-{"titulo":"nombre corto","estilo_visual":"...","bucle":{"pregunta":"...","escena_pregunta":3,"respuesta":"...","escena_respuesta":8},"escenas":[{"parte":"gancho|intro|desarrollo|cierre","narracion":"frase con *clave*","visual":{"modo":"video","plano":"macro","protagonista":true,"prompt":"...","movimiento":"...","camara":"acercar","clima":"ninguno"},"transicion":"glitch","datos":[]}],"cta":{"palabra":"UNA PALABRA","texto":"frase corta en pantalla","narracion":"lo que dice el narrador al cierre"},"caption":"texto para publicar","hashtags":["#..."],"musica":"música de fondo sugerida (bajita, debajo de la voz)"}
+{"titulo":"nombre corto","estilo_visual":"...","bucle":{"pregunta":"...","escena_pregunta":3,"respuesta":"...","escena_respuesta":8},"escenas":[{"parte":"gancho|intro|desarrollo|cierre","narracion":"frase con *clave*","visual":{"modo":"${maxVideo > 0 ? "video" : "imagen"}","plano":"macro","protagonista":true,"prompt":"...","movimiento":"...","camara":"acercar","clima":"ninguno"},"transicion":"glitch","datos":[]}],"cta":{"palabra":"UNA PALABRA","texto":"frase corta en pantalla","narracion":"lo que dice el narrador al cierre"},"caption":"texto para publicar","hashtags":["#..."],"musica":"música de fondo sugerida (bajita, debajo de la voz)"}
 Usa comillas simples dentro de los textos si necesitas citar algo; nunca comillas dobles dentro de los valores.${dimension === "doc" ? reglasDoc(maxVideo) : ""}`;
 }
+
+/** Sin escenas animadas con IA: si el guion trae alguna en "video", queda como imagen con movimiento (no se cobra video). */
+export const sinVideoIA = (g) => ({
+  ...g, escenas: (g?.escenas || []).map((e) => (e.visual?.modo === "video" ? { ...e, visual: { ...e.visual, modo: "imagen", camara: e.visual.camara || "acercar" } } : e)),
+});
 
 /* ─── Revisión automática del guion (gratis, sin IA) ───────────
    Corrige errores que se colaban: voseo argentino y una palabra de cierre que no tenía que ver con el video. */

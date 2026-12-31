@@ -2,7 +2,7 @@
 // para cada escena, se genera la voz, se agrega música y se descarga en 9:16 y 16:9.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Play, Pause, Mic, Music, Download, Plus, Trash2, Wand2, Save, FileText, X, ImagePlus, Loader2, Film, Scissors } from "lucide-react";
+import { ArrowLeft, Play, Pause, Mic, Music, Download, Plus, Trash2, Wand2, Save, FileText, X, ImagePlus, Loader2, Film, Scissors, Send } from "lucide-react";
 import { createPortal } from "react-dom";
 import { listarVoces, generarVoz, contextoAudio } from "../animado/voz";
 import { exportarVideo } from "../animado/exportar";
@@ -17,7 +17,11 @@ import { armarLinea, vozVigente, aReloj, aSegundos, normalizarMedio, tiempoEnCli
 import { subirVideo, cargarVideo, prepararVideos, planosVisibles, urlVideo } from "./medios";
 import { dibujarFrameGuion, FORMATOS, POSICIONES, BANNER_INICIAL, textoBanner } from "./motorGuion";
 import { mezclar, leerMusica } from "./audio";
-import { promptOrdenarGuion } from "./guionPrompt";
+import { promptOrdenarGuion, promptGuionDelPlan } from "./guionPrompt";
+import { cineAGuion, respetarGancho, estaVacio } from "./desdePlan";
+import { leerPieza, buscarTrabajo, marcarEnProduccion } from "./piezaPlan";
+import { enviarALu, captionCompleto } from "../oficina/instagram";
+import { SISTEMA_AGENTE } from "../agente/agentePrompts";
 import { normalizarTomas } from "../../../compartido/utilidades/origenReservas";
 import { guardarTomasEnPlan, crearPiezaConTomas } from "../tomas/datosTomas";
 import { PROMO_HOLLYWOOD, PROYECTO_VACIO } from "./plantillas";
@@ -37,7 +41,12 @@ async function cargarImagen(url) {
 }
 
 export default function GuionPropioPage() {
-  const [proyecto, setProyecto] = useState(() => structuredClone(PROMO_HOLLYWOOD));
+  // Si se abrió desde el plan de la Oficina (?plan=<id>) o desde un guion de Videos cinematográficos (?cine=<id>), se sigue con eso
+  const [params] = useSearchParams();
+  const planParam = params.get("plan");
+  const cineParam = params.get("cine");
+  const [proyecto, setProyecto] = useState(() => structuredClone(planParam || cineParam
+    ? { ...PROYECTO_VACIO, titulo: params.get("tema") || PROYECTO_VACIO.titulo } : PROMO_HOLLYWOOD));
   const [formato, setFormato] = useState(leer("ep_guion_formato", "vertical"));
   const [voces, setVoces] = useState([]);
   const [vozId, setVozId] = useState(leer("ep_voz", ""));
@@ -52,16 +61,17 @@ export default function GuionPropioPage() {
   const [base, setBase] = useState({ logo: null, mariposa: null, contacto: [] });
   const [t, setT] = useState(1.5);
   const [sonando, setSonando] = useState(false);
-  const [ocupado, setOcupado] = useState("");
+  const [ocupado, setOcupado] = useState(planParam || cineParam ? "plan" : "");
   const [progreso, setProgreso] = useState(0);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [eligiendo, setEligiendo] = useState(null); // índice de escena
   const [pegando, setPegando] = useState(false);
-  // Si se abrió desde el plan de la Oficina (?plan=<id>), las tomas de Mateo quedan en esa pieza
-  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [planId, setPlanId] = useState(params.get("plan") || null);
+  const [planId, setPlanId] = useState(planParam || null);
+  const [pieza, setPieza] = useState(null); // fila de contenido_plan
+  const [exportado, setExportado] = useState(null); // último video vertical, listo para Lu
+  const [envio, setEnvio] = useState(null);
   const abrirTomas = async () => {
     try {
       let id = planId;
@@ -87,6 +97,36 @@ export default function GuionPropioPage() {
   useEffect(() => { if (vozId) escribir("ep_voz", vozId); }, [vozId]);
   useEffect(() => { escribir("ep_guion_vol", String(volumen)); }, [volumen]);
   useEffect(() => { escribir("ep_guion_subs", subtitulos ? "1" : "0"); }, [subtitulos]);
+
+  // Abrir lo que ya existe de la pieza: el proyecto guardado o, si no, el guion que se hizo en cine
+  useEffect(() => {
+    if (!planParam && !cineParam) return undefined;
+    let vivo = true;
+    setOcupado("plan");
+    window.scrollTo({ top: 0 }); // se llega desde abajo de la Oficina: que se vea primero la pieza
+    buscarTrabajo({ planId: planParam, cineId: cineParam }).then(({ pieza: p, proyecto: fila, cine }) => {
+      if (!vivo) return;
+      setPieza(p);
+      setPlanId(p?.id || null);
+      if (fila) { setProyecto(structuredClone(fila.resultado)); setFilaId(fila.id); setAviso("Abrimos el video que ya tenías de esta pieza."); }
+      else if (cine) { setProyecto(cineAGuion(cine.resultado)); setAviso("Trajimos el mismo guion que ya tenías. Elige las fotos o videos de cada escena."); }
+      else if (p) setProyecto((x) => ({ ...x, titulo: p.tema || x.titulo }));
+      else setError("No se encontró ese guion.");
+    }).catch((e) => vivo && setError(`No se pudo abrir la pieza del plan: ${e.message}`))
+      .finally(() => vivo && setOcupado(""));
+    return () => { vivo = false; };
+  }, [planParam, cineParam]);
+
+  // Datos de la pieza cuando se abre un video guardado que ya estaba ligado al plan
+  useEffect(() => {
+    if (!planId || pieza?.id === planId) return undefined;
+    let vivo = true;
+    leerPieza(planId).then((p) => vivo && setPieza(p)).catch(() => {});
+    return () => { vivo = false; };
+  }, [planId, pieza]);
+
+  // Si cambia algo que se ve o se oye, el video exportado ya no sirve
+  useEffect(() => { setExportado(null); setEnvio(null); }, [proyecto.escenas, proyecto.cta, proyecto.posTexto, proyecto.posSubs, vozId, musica, volumen, subtitulos]);
 
   // Voces, logo, mariposa, contacto y fuentes
   useEffect(() => {
@@ -226,15 +266,51 @@ export default function GuionPropioPage() {
     setOcupado("");
   };
 
-  const guardarProyecto = async (p0 = proyecto, silencioso = false) => {
+  const guardarProyecto = async (p0 = proyecto, silencioso = false, id = filaId) => {
     const p = planId && !p0.plan_id ? { ...p0, plan_id: planId } : p0; // pieza del plan ligada a este video
-    if (filaId) await actualizar(filaId, p);
-    else { const fila = await guardar(MODO, p.titulo, p); if (fila) setFilaId(fila.id); }
+    let guardadoId = id;
+    if (id) await actualizar(id, p);
+    else { const fila = await guardar(MODO, p.titulo, p); if (fila) { setFilaId(fila.id); guardadoId = fila.id; } }
+    if (p.plan_id && guardadoId) await marcarEnProduccion(p.plan_id, guardadoId).catch((e) => setError(`El plan no se actualizó: ${e.message}`));
     if (!silencioso) { setAviso("Guardado"); setTimeout(() => setAviso(""), 2000); }
   };
 
-  const abrir = (fila) => { detener(); setProyecto(structuredClone(fila.resultado)); setFilaId(fila.id); setPlanId(fila.resultado?.plan_id || params.get("plan") || null); setT(0); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const nuevoDesde = (plantilla) => { detener(); setProyecto(structuredClone(plantilla)); setFilaId(null); setPlanId(params.get("plan") || null); setT(0); };
+  const abrir = (fila) => { detener(); setProyecto(structuredClone(fila.resultado)); setFilaId(fila.id); setPlanId(fila.resultado?.plan_id || null); setT(0); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const nuevoDesde = (plantilla, plan = planId) => { detener(); setProyecto(structuredClone(plantilla)); setFilaId(null); setPlanId(plan); setT(0); };
+
+  // Las tomas nuevas solo entran al plan si la pieza no tenía: así no se pierden las ya planeadas ni las grabadas
+  const tomasAlPlan = async (tomas) => {
+    if (!planId || !tomas.length) return;
+    try {
+      const actual = await leerPieza(planId);
+      if (actual?.propuesta?.tomas?.length) return;
+      const propuesta = await guardarTomasEnPlan(planId, tomas);
+      setPieza((p) => (p ? { ...p, propuesta } : p));
+    } catch (e) { setError(`Las tomas no quedaron en el plan: ${e.message}`); }
+  };
+
+  // Mateo escribe el guion de la pieza aprobada (tema, gancho y tomas del plan)
+  const escribirDelPlan = async () => {
+    setOcupado("ia");
+    setError("");
+    try {
+      const actual = (await leerPieza(planId)) || pieza;
+      const data = await llamarClaudeStream(WORKER_URL, { model: MODEL, max_tokens: 8000, system: SISTEMA_AGENTE, messages: [{ role: "user", content: promptGuionDelPlan(actual) }] });
+      const g = extraerObjetoJSON((data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
+      if (!g?.escenas?.length) throw new Error("Mateo no devolvió el guion. Intenta de nuevo.");
+      const planeadas = actual.propuesta?.tomas || [];
+      const tomas = planeadas.length ? planeadas : normalizarTomas(g.tomas);
+      const p = {
+        titulo: g.titulo || actual.tema, cta: g.cta || "Reserva tu cupo", musica_sugerida: g.musica_sugerida || "", caption: g.caption || "", hashtags: g.hashtags || [],
+        escenas: respetarGancho(g.escenas, actual.propuesta?.gancho).map((e) => ({ ...e, fotos: [] })), tomas, plan_id: planId,
+      };
+      nuevoDesde(p);
+      await guardarProyecto(p, true, null);
+      await tomasAlPlan(tomas);
+      setAviso("Guion listo con lo que ya estaba aprobado. Ahora elige las fotos o videos de cada escena.");
+    } catch (e) { setError(e.message); }
+    setOcupado("");
+  };
 
   const ordenarConIA = async (texto) => {
     setOcupado("ia");
@@ -244,8 +320,9 @@ export default function GuionPropioPage() {
       const g = extraerObjetoJSON((data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
       if (!g?.escenas?.length) throw new Error("No se pudo leer el guion. Revisa que tenga locución por escena.");
       const tomas = normalizarTomas(g.tomas);
-      nuevoDesde({ titulo: g.titulo || "Video", cta: g.cta || "Reserva tu cupo", musica_sugerida: g.musica_sugerida || "", escenas: g.escenas.map((e) => ({ ...e, fotos: [] })), tomas });
-      if (planId && tomas.length) await guardarTomasEnPlan(planId, tomas).catch((e) => setError(`Las tomas no quedaron en el plan: ${e.message}`));
+      const p = { titulo: g.titulo || "Video", cta: g.cta || "Reserva tu cupo", musica_sugerida: g.musica_sugerida || "", escenas: g.escenas.map((e) => ({ ...e, fotos: [] })), tomas, ...(planId ? { plan_id: planId } : {}) };
+      nuevoDesde(p);
+      if (planId) { await guardarProyecto(p, true, null); await tomasAlPlan(tomas); }
       setPegando(false);
       setAviso("Guion listo. Ahora elige las fotos de cada escena.");
     } catch (e) { setError(e.message); }
@@ -262,6 +339,7 @@ export default function GuionPropioPage() {
       const pista = await mezclar(linea, musica?.buffer, volumen);
       const recExp = { ...rec, W: f.ancho, H: f.alto };
       const r = await exportarVideo(linea, pista, setProgreso, { dibujar: (ctx, g, tt) => dibujarFrameGuion(ctx, g, tt, recExp), preparar: (tt) => prepararVideos(linea, tt, videos), ancho: f.ancho, alto: f.alto });
+      if (clave === "vertical") { setExportado(r.blob); setEnvio(null); }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(r.blob);
       a.download = `${proyecto.titulo || "video"} - ${clave === "vertical" ? "9x16" : "16x9"}.${r.extension}`;
@@ -269,6 +347,16 @@ export default function GuionPropioPage() {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     } catch (e) { setError(`Exportar: ${e.message}`); }
     setOcupado("");
+  };
+
+  const enviarLu = async () => {
+    setEnvio({ cargando: true });
+    try {
+      await guardarProyecto(proyecto, true);
+      await enviarALu(planId, { tipo: "reel", archivos: [exportado], caption: captionCompleto(proyecto.caption, proyecto.hashtags), tema: pieza?.tema || proyecto.titulo });
+      setPieza((p) => (p ? { ...p, estado: "lista" } : p));
+      setEnvio({ ok: true });
+    } catch (e) { setEnvio({ error: e.message }); }
   };
 
   // ── Videos ──
@@ -323,10 +411,30 @@ export default function GuionPropioPage() {
       <p className="text-sm text-gray-400 mb-4">Pega el guion, elige fotos reales para cada escena y descárgalo vertical y horizontal.</p>
 
       <div className="flex flex-wrap gap-2 mb-4">
-        <button onClick={() => nuevoDesde(PROMO_HOLLYWOOD)} className="btn-secondary !py-2 !px-3 text-sm">Ejemplo: Promo Hollywood Boyacense</button>
+        <button onClick={() => { setPieza(null); nuevoDesde(PROMO_HOLLYWOOD, null); }} className="btn-secondary !py-2 !px-3 text-sm">Ejemplo: Promo Hollywood Boyacense</button>
         <button onClick={() => setPegando(true)} className="btn-secondary !py-2 !px-3 text-sm flex items-center gap-1.5"><FileText className="w-4 h-4" /> Pegar otro guion</button>
         <button onClick={() => nuevoDesde(PROYECTO_VACIO)} className="btn-ghost text-sm">En blanco</button>
       </div>
+
+      {ocupado === "plan" && <p className="text-sm text-amber-300 flex items-center gap-2 mb-4"><Loader2 className="w-4 h-4 animate-spin" /> Abriendo lo que ya se planeó…</p>}
+      {planId && pieza?.id === planId && (
+        <div className="glass-card p-4 mb-4 space-y-2">
+          <p className="text-xs text-gray-400">Pieza del plan {pieza.codigo && <span className="font-mono font-semibold text-lime-300">{pieza.codigo}</span>}</p>
+          <p className="text-sm font-semibold text-white">{pieza.tema}</p>
+          {pieza.propuesta?.gancho && <p className="text-sm text-gray-300">Gancho aprobado: “{pieza.propuesta.gancho}”</p>}
+          {estaVacio(proyecto) && ocupado !== "plan" && (
+            <>
+              <p className="text-xs text-gray-400">Esta pieza todavía no tiene guion. Mateo lo escribe con el tema, el gancho y las tomas que ya aprobaste, o pegas el tuyo.</p>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={escribirDelPlan} disabled={!!ocupado} className="btn-primary !py-2 !px-3 text-sm flex items-center gap-1.5 disabled:opacity-40">
+                  {ocupado === "ia" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />} Escribir el guion de lo planeado
+                </button>
+                <button onClick={() => setPegando(true)} disabled={!!ocupado} className="btn-secondary !py-2 !px-3 text-sm flex items-center gap-1.5 disabled:opacity-40"><FileText className="w-4 h-4" /> Pegar mi guion</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-[1fr_380px] gap-4 items-start">
         {/* Escenas */}
@@ -515,6 +623,18 @@ export default function GuionPropioPage() {
               </button>
             ))}
           </div>
+          {planId && ["aprobada", "en_produccion", "lista"].includes(pieza?.estado) && (
+            <div className="space-y-2">
+              <label className="block"><span className="text-xs text-gray-400">Texto para publicar</span>
+                <textarea rows={3} className={campo} value={proyecto.caption || ""} onChange={(e) => setProyecto({ ...proyecto, caption: e.target.value })} /></label>
+              {envio?.ok ? <p className="text-xs text-lime-300">Lu ya lo tiene. Prográmalo en Marketing → Oficina IA, en "Plan aprobado".</p> : (
+                <button onClick={enviarLu} disabled={!exportado || !!ocupado || envio?.cargando} className="btn-secondary w-full !py-2 text-sm flex items-center justify-center gap-1.5 disabled:opacity-40">
+                  {envio?.cargando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} {exportado ? "Enviar a Lu para publicar" : "Descarga el 9:16 para enviarlo a Lu"}
+                </button>
+              )}
+              {envio?.error && <p className="text-xs text-red-400">{envio.error}</p>}
+            </div>
+          )}
           <button onClick={() => guardarProyecto()} className="btn-ghost w-full text-sm flex items-center justify-center gap-1.5"><Save className="w-4 h-4" /> Guardar proyecto</button>
           <p className="text-[11px] text-gray-500">La música no se guarda con el proyecto: vuelve a cargarla antes de descargar.</p>
         </aside>

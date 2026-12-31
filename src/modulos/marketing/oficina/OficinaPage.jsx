@@ -300,8 +300,9 @@ export default function OficinaPage() {
     }
   };
 
-  const producir = (f) => {
-    const ruta = f.tipo === "reel" ? "/marketing/cine" : "/marketing/agente";
+  // Los videos se producen con guion (fotos y videos reales); el cinematográfico con IA es la otra opción
+  const producir = (f, conCine = false) => {
+    const ruta = f.tipo !== "reel" ? "/marketing/agente" : conCine ? "/marketing/cine" : "/marketing/guion";
     navigate(`${ruta}?tema=${encodeURIComponent(f.tema)}&plan=${f.id}${f.resultado_id ? `&resultado=${f.resultado_id}` : ""}`);
   };
 
@@ -576,7 +577,12 @@ export default function OficinaPage() {
                     )}
                     {["aprobada", "en_produccion"].includes(f.estado) && (
                       <button onClick={() => producir(f)} className="flex items-center gap-1 text-[11px] font-semibold text-emerald-950 bg-lime-300 px-2 py-1 rounded-lg">
-                        <Play className="w-3 h-3" /> {f.estado === "aprobada" ? "Producir" : "Abrir"}
+                        <Play className="w-3 h-3" /> {f.tipo === "reel" ? (f.estado === "aprobada" ? "Producir con guion" : "Abrir con guion") : f.estado === "aprobada" ? "Producir" : "Abrir"}
+                      </button>
+                    )}
+                    {f.tipo === "reel" && ["aprobada", "en_produccion"].includes(f.estado) && (
+                      <button onClick={() => producir(f, true)} title="Videos cinematográficos: imágenes hechas con IA" className="flex items-center gap-1 text-[11px] text-fuchsia-200 border border-fuchsia-400/40 px-2 py-1 rounded-lg">
+                        <Clapperboard className="w-3 h-3" /> Cine IA
                       </button>
                     )}
                     {f.codigo && whatsapp && (

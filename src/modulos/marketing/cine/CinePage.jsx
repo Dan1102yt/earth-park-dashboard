@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { marcarPlan } from "../oficina/usePlan";
 import { enviarALu, captionCompleto } from "../oficina/instagram";
 import {
@@ -14,7 +14,7 @@ import { obtenerCategorias } from "../agente/fotosCarrusel";
 import { TEMAS, ANCHO, ALTO, cargarRecursos } from "../animado/motor";
 import { exportarVideo } from "../animado/exportar";
 import { listarVoces, generarVoz, construirPista, contextoAudio } from "../animado/voz";
-import { promptCine, revisarGuion } from "./cinePrompt";
+import { promptCine, revisarGuion, sinVideoIA } from "./cinePrompt";
 import { normalizarCine, dibujarFrameCine, tiempoClip, sinAsteriscos } from "./motorCine";
 import SelectorImagen from "./SelectorImagen";
 import {
@@ -55,7 +55,7 @@ async function pedirGuion(workerUrl, tema, opciones) {
   if (!g?.escenas?.length) throw new Error("No se pudo interpretar el guion. Intenta de nuevo.");
   const { guion, cambios } = revisarGuion(g);
   if (cambios.length) console.info("[cine] guion corregido:", cambios.join(" · "));
-  return guion;
+  return opciones.maxVideo > 0 ? guion : sinVideoIA(guion);
 }
 
 const narracionesDe = (g) => [
@@ -154,10 +154,12 @@ function Reproductor({ guion, pista }) {
 export default function CinePage() {
   const workerUrl = import.meta.env.VITE_WORKER_URL;
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const planId = params.get("plan");             // viene de la Oficina IA (publicación aprobada)
   const [tema, setTema] = useState(params.get("tema") || "");
   const [color, setColor] = useState("bosque");
   const [maxVideo, setMaxVideo] = useState(+leer("ep_cine_maxvideo", "3"));
+  const [animarIA, setAnimarIA] = useState(false); // siempre arranca apagado: animar con IA cuesta y solo se hace si Oscar lo activa
   const [dimension, setDimension] = useState(leer("ep_cine_dim", "doc"));
   const [posSub, setPosSub] = useState(leer("ep_cine_subs", "arriba")); // ubicación de los subtítulos
   const [refsNuevas, setRefsNuevas] = useState([]); // fotos del protagonista subidas antes de crear el video
@@ -198,7 +200,7 @@ export default function CinePage() {
 
   // Guardar cambios (estado + historial en Supabase)
   const persistir = useCallback((g, id = filaIdRef.current) => {
-    if (id) actualizar(id, { ...g, voces: audiosRef.current.map((a) => a && { texto: a.texto, voiceId: a.voiceId, audio: a.audio, palabras: a.palabras, dur: a.dur }) });
+    return id ? actualizar(id, { ...g, voces: audiosRef.current.map((a) => a && { texto: a.texto, voiceId: a.voiceId, audio: a.audio, palabras: a.palabras, dur: a.dur }) }) : null;
   }, [actualizar]);
   const aplicar = (fn, guardarYa = true, id) => {
     const n = fn(crudoRef.current);
@@ -354,6 +356,7 @@ export default function CinePage() {
   };
 
   const animar = async (i) => {
+    if (!animarIA) return;
     const e = crudoRef.current.escenas[i];
     const v = e.visual || {};
     if (!v.fotograma_url) return;
@@ -385,7 +388,7 @@ export default function CinePage() {
     }
   };
 
-  const porAnimar = crudo ? crudo.escenas.map((e, i) => i).filter((i) => crudo.escenas[i].visual?.modo === "video" && crudo.escenas[i].visual?.fotograma_url && !crudo.escenas[i].visual?.video_url) : [];
+  const porAnimar = crudo && animarIA ? crudo.escenas.map((e, i) => i).filter((i) => crudo.escenas[i].visual?.modo === "video" && crudo.escenas[i].visual?.fotograma_url && !crudo.escenas[i].visual?.video_url) : [];
   const animarTodo = async () => {
     setError(null);
     for (let k = 0; k < porAnimar.length; k += 2) {
@@ -402,7 +405,7 @@ export default function CinePage() {
     try {
       setFase("Escribiendo el guion...");
       const categorias = (await obtenerCategorias()).map((c) => c.nombre);
-      const g = { ...(await pedirGuion(workerUrl, tema.trim(), { categorias, maxVideo, dimension })), tema: color, dimension, costo: 0, referencias_sujeto: refsNuevas };
+      const g = { ...(await pedirGuion(workerUrl, tema.trim(), { categorias, maxVideo: animarIA ? maxVideo : 0, dimension })), tema: color, dimension, costo: 0, referencias_sujeto: refsNuevas };
       const fila = await guardar("cine", tema.trim() || g.titulo, g);
       setFilaId(fila?.id || null);
       if (planId && fila) await marcarPlan(planId, { estado: "en_produccion", resultado_id: fila.id });
@@ -433,7 +436,7 @@ export default function CinePage() {
   const abiertoRef = useRef(false);
   useEffect(() => {
     if (abiertoRef.current || !resultadoId) return;
-    const it = items.find((i) => i.id === resultadoId);
+    const it = items.find((i) => i.id === resultadoId && i.modo === "cine");
     if (it) { abiertoRef.current = true; abrir(it); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultadoId, items]);
@@ -575,12 +578,15 @@ export default function CinePage() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <span className="text-xs text-gray-400">Escenas animadas con IA (las demás: imagen con movimiento)</span>
-            <div className="flex items-center gap-2">
+            <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+              <input type="checkbox" checked={animarIA} onChange={(e) => setAnimarIA(e.target.checked)} className="accent-emerald-500 w-4 h-4" />
+              Escenas animadas con IA (las demás: imagen con movimiento)
+            </label>
+            {animarIA && <div className="flex items-center gap-2">
               <input type="range" min={1} max={8} value={maxVideo} onChange={(e) => setMaxVideo(+e.target.value)} className="flex-1 accent-emerald-500" />
               <span className="text-sm text-white w-6 text-center">{maxVideo}</span>
-            </div>
-            <p className="text-[11px] text-gray-500">≈ {usd(maxVideo * SEG_VIDEO_ESTIMADOS * PRECIO_SEG_VIDEO + (dimension === "doc" ? 14 : 9) * (PRECIO_IMAGEN + PRECIO_VERIFICACION))} por video en Gemini</p>
+            </div>}
+            <p className="text-[11px] text-gray-500">{animarIA ? "" : "Apagado: no se gasta en animación. "}≈ {usd((animarIA ? maxVideo : 0) * SEG_VIDEO_ESTIMADOS * PRECIO_SEG_VIDEO + (dimension === "doc" ? 14 : 9) * (PRECIO_IMAGEN + PRECIO_VERIFICACION))} por video en Gemini</p>
           </div>
           <div className="space-y-1.5">
             <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
@@ -677,6 +683,10 @@ export default function CinePage() {
                 <Download className="w-4 h-4" /> Exportar video MP4
               </button>
             )}
+            <button onClick={async () => { await persistir(crudoRef.current); navigate(`/marketing/guion?cine=${filaIdRef.current}`); }} disabled={ocupado || !filaIdRef.current}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs text-lime-200 border border-lime-500/40 disabled:opacity-40">
+              <Film className="w-3.5 h-3.5" /> Hacer este mismo video con guion (fotos y videos reales)
+            </button>
             <p className="text-[11px] text-gray-500 text-center">Revisa el storyboard antes de animar: así solo pagas video por escenas que te gustan.</p>
           </div>
 
@@ -743,7 +753,7 @@ export default function CinePage() {
                           )}
                           <select value={v.modo || "imagen"} onChange={(ev) => cambiarModo(i, ev.target.value)} disabled={ocupado}
                             className="rounded-md bg-black/40 border border-emerald-900/50 text-[11px] text-white" style={{ width: 96, padding: "2px 6px" }}>
-                            <option value="video">🎬 Video IA</option>
+                            {(animarIA || v.modo === "video") && <option value="video">🎬 Video IA</option>}
                             <option value="imagen">🖼️ Imagen IA</option>
                             <option value="foto">📷 Foto real</option>
                           </select>
@@ -757,7 +767,7 @@ export default function CinePage() {
                           <button onClick={() => setElegir(i)} disabled={ocupado} className="flex items-center gap-1 text-sky-300 px-2 py-1 rounded-md border border-sky-500/40 disabled:opacity-40">
                             <Images className="w-3 h-3" /> Elegir
                           </button>
-                          {v.modo === "video" && v.fotograma_url && (
+                          {animarIA && v.modo === "video" && v.fotograma_url && (
                             <button onClick={() => animar(i)} disabled={ocupado} className="flex items-center gap-1 text-fuchsia-300 px-2 py-1 rounded-md border border-fuchsia-500/40 disabled:opacity-40">
                               <Wand2 className="w-3 h-3" /> {v.video_url ? "Re-animar" : "Animar"}
                             </button>
