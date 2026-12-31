@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { buscarTrabajo, marcarEnProduccion } from "../guion/piezaPlan";
 import { bloquePlaneado, conservarPlaneado } from "../guion/desdePlan";
 import AvisoPieza from "../guion/AvisoPieza";
+import ElegirPortada from "../oficina/ElegirPortada";
 import { enviarALu, captionCompleto } from "../oficina/instagram";
 import {
   ArrowLeft, Film, Sparkles, Loader2, AlertCircle, Play, Pause, RotateCcw, Download,
@@ -247,10 +248,11 @@ export default function AnimadoPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId]);
 
+  const [portada, setPortada] = useState(null);
   const enviarLu = async () => {
     setEnvio({ cargando: true });
     try {
-      await enviarALu(planId, { tipo: "reel", archivos: [video.blob], caption: captionCompleto(crudo?.caption, crudo?.hashtags), tema: crudo?.titulo || tema, resultadoId: filaId });
+      await enviarALu(planId, { tipo: "reel", archivos: [video.blob], caption: captionCompleto(crudo?.caption, crudo?.hashtags), tema: crudo?.titulo || tema, resultadoId: filaId, portada });
       setEnvio({ ok: true });
     } catch (e) { setEnvio({ error: e.message }); }
   };
@@ -437,6 +439,7 @@ export default function AnimadoPage() {
               </div>
             ) : video ? (
               <div className="flex gap-2 justify-center flex-wrap">
+                {planId && !envio?.ok && <ElegirPortada video={video.blob} tituloInicial={crudo?.titulo || tema} onCambiar={setPortada} />}
                 {puedeCompartir && (
                   <button onClick={compartir} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-950 bg-emerald-400">
                     <Share2 className="w-3.5 h-3.5" /> Guardar / Compartir

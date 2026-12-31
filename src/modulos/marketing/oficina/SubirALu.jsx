@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { X, Loader2, Film, Images, Upload } from "lucide-react";
 import { enviarALu, aJpegInstagram } from "./instagram";
+import ElegirPortada from "./ElegirPortada";
 import { desdeInputLocal } from "./planPrompt";
 
 export default function SubirALu({ nombreLu = "Lu", onListo, onCerrar }) {
@@ -10,6 +11,7 @@ export default function SubirALu({ nombreLu = "Lu", onListo, onCerrar }) {
   const [tema, setTema] = useState("");
   const [caption, setCaption] = useState("");
   const [fecha, setFecha] = useState("");
+  const [portada, setPortada] = useState(null);
   const [estado, setEstado] = useState(null);
 
   const elegir = (lista) => {
@@ -23,7 +25,7 @@ export default function SubirALu({ nombreLu = "Lu", onListo, onCerrar }) {
       const listos = tipo === "reel" ? archivos : await Promise.all(archivos.map(aJpegInstagram));
       await enviarALu(null, {
         tipo: tipo === "reel" ? "reel" : "carrusel", archivos: listos, caption,
-        tema: tema || (tipo === "reel" ? "Reel" : "Fotos"), fecha: desdeInputLocal(fecha),
+        tema: tema || (tipo === "reel" ? "Reel" : "Fotos"), fecha: desdeInputLocal(fecha), portada: tipo === "reel" ? portada : null,
       });
       onListo?.();
       onCerrar();
@@ -56,6 +58,7 @@ export default function SubirALu({ nombreLu = "Lu", onListo, onCerrar }) {
           <input type="file" className="hidden" accept={tipo === "reel" ? "video/mp4" : "image/*"} multiple={tipo !== "reel"} onChange={(e) => elegir(e.target.files)} />
         </label>
         <input value={tema} onChange={(e) => setTema(e.target.value)} placeholder="Título corto (para reconocerlo en el plan)" className={campo} />
+        {tipo === "reel" && archivos[0] && <ElegirPortada video={archivos[0]} tituloInicial={tema} onCambiar={setPortada} />}
         <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} placeholder="Texto de la publicación (caption) con hashtags" className={campo} />
         <label className="block text-xs text-gray-400 space-y-1">
           <span>¿Cuándo publicar? (vacío = lo decides después)</span>

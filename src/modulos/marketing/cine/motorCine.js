@@ -457,8 +457,8 @@ function dibujarFrameDoc(ctx, guion, tiempo) {
     else palabraDoc(c, e, l, tm);
   });
   if (!escena.cta) dibujarLogo(ctx, ANCHO / 2, 1770, 96, 0.85);
-  // Aparición desde negro al inicio y salida a negro al final
-  const negro = Math.max(1 - clamp(t / 0.35), clamp((t - (guion.total - 0.4)) / 0.4));
+  // Salida a negro al final. El inicio va directo a la imagen: Instagram y TikTok muestran el primer cuadro.
+  const negro = clamp((t - (guion.total - 0.4)) / 0.4);
   if (negro > 0) { ctx.fillStyle = `rgba(0,0,0,${negro.toFixed(3)})`; ctx.fillRect(0, 0, ANCHO, ALTO); }
 }
 

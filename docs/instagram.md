@@ -8,6 +8,13 @@ Lu publica en **@earthpark.co** a través de la página de Facebook **Earth Park
 2. El servidor (`servidor/worker.js`) revisa **cada 5 minutos** las publicaciones programadas y las sube a Instagram.
 3. Al publicar, la publicación pasa a **publicada** con su enlace.
 
+## Portada de los videos
+
+- Al enviar un video a Lu se elige la portada: un cuadro del video o una foto, con título. Sale ya escogido el cuadro con mejor luz y color.
+- En `media_urls` queda `[video, portada]`. El servidor la manda a Instagram como `cover_url`. Si no hay portada, pide el cuadro del segundo 2 (`thumb_offset`).
+- Los videos ya no empiezan en negro, porque Instagram y TikTok muestran el primer cuadro cuando no hay portada.
+- La API no deja cambiar la portada de un Reel ya publicado: se cambia en la app de Instagram (⋯ → Editar → Portada).
+
 Límites:
 
 - 100 publicaciones al día.

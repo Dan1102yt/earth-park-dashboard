@@ -20,6 +20,7 @@ import { mezclar, leerMusica, audioDeVideo } from "./audio";
 import { promptOrdenarGuion, promptGuionDelPlan } from "./guionPrompt";
 import { respetarGancho, estaVacio } from "./desdePlan";
 import { leerPieza, buscarTrabajo, marcarEnProduccion } from "./piezaPlan";
+import ElegirPortada from "../oficina/ElegirPortada";
 import { enviarALu, captionCompleto } from "../oficina/instagram";
 import { SISTEMA_AGENTE } from "../agente/agentePrompts";
 import { normalizarTomas } from "../../../compartido/utilidades/origenReservas";
@@ -349,11 +350,12 @@ export default function GuionPropioPage() {
     setOcupado("");
   };
 
+  const [portada, setPortada] = useState(null);
   const enviarLu = async () => {
     setEnvio({ cargando: true });
     try {
       await guardarProyecto(proyecto, true);
-      await enviarALu(planId, { tipo: "reel", archivos: [exportado], caption: captionCompleto(proyecto.caption, proyecto.hashtags), tema: pieza?.tema || proyecto.titulo });
+      await enviarALu(planId, { tipo: "reel", archivos: [exportado], caption: captionCompleto(proyecto.caption, proyecto.hashtags), tema: pieza?.tema || proyecto.titulo, portada });
       setPieza((p) => (p ? { ...p, estado: "lista" } : p));
       setEnvio({ ok: true });
     } catch (e) { setEnvio({ error: e.message }); }
@@ -627,6 +629,7 @@ export default function GuionPropioPage() {
             <div className="space-y-2">
               <label className="block"><span className="text-xs text-gray-400">Texto para publicar</span>
                 <textarea rows={3} className={campo} value={proyecto.caption || ""} onChange={(e) => setProyecto({ ...proyecto, caption: e.target.value })} /></label>
+              {exportado && !envio?.ok && <ElegirPortada video={exportado} tituloInicial={proyecto.titulo || pieza?.tema || ""} onCambiar={setPortada} />}
               {envio?.ok ? <p className="text-xs text-lime-300">Lu ya lo tiene. Prográmalo en Marketing → Oficina IA, en "Plan aprobado".</p> : (
                 <button onClick={enviarLu} disabled={!exportado || !!ocupado || envio?.cargando} className="btn-secondary w-full !py-2 text-sm flex items-center justify-center gap-1.5 disabled:opacity-40">
                   {envio?.cargando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} {exportado ? "Enviar a Lu para publicar" : "Descarga el 9:16 para enviarlo a Lu"}
