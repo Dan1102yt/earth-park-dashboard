@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { buscarTrabajo, marcarEnProduccion } from "../guion/piezaPlan";
 import { bloquePlaneado, conservarPlaneado } from "../guion/desdePlan";
+import ElegirPortada from "../oficina/ElegirPortada";
 import { enviarALu, captionCompleto } from "../oficina/instagram";
 import {
   ArrowLeft, Clapperboard, Sparkles, Loader2, AlertCircle, Play, Pause, RotateCcw, Download, Share2,
@@ -473,10 +474,11 @@ export default function CinePage() {
   };
   const nombre = `earthpark-${(crudo?.titulo || "reel").toLowerCase().normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "")}`;
   const [envio, setEnvio] = useState(null);
+  const [portada, setPortada] = useState(null);
   const enviarLu = async () => {
     setEnvio({ cargando: true });
     try {
-      await enviarALu(planId, { tipo: "reel", archivos: [video.blob], caption: captionCompleto(crudo?.caption, crudo?.hashtags), tema: crudo?.titulo || tema, resultadoId: filaIdRef.current });
+      await enviarALu(planId, { tipo: "reel", archivos: [video.blob], caption: captionCompleto(crudo?.caption, crudo?.hashtags), tema: crudo?.titulo || tema, resultadoId: filaIdRef.current, portada });
       setEnvio({ ok: true });
     } catch (e) { setEnvio({ error: e.message }); }
   };
@@ -680,6 +682,7 @@ export default function CinePage() {
               </div>
             ) : video ? (
               <div className="flex gap-2 justify-center flex-wrap">
+                {!envio?.ok && <ElegirPortada video={video.blob} tituloInicial={crudo?.titulo || tema} onCambiar={setPortada} />}
                 {navigator.canShare && <button onClick={compartir} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-950 bg-emerald-400"><Share2 className="w-3.5 h-3.5" /> Guardar / Compartir</button>}
                 <button onClick={descargar} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-blanco bg-emerald-700"><Download className="w-3.5 h-3.5" /> Descargar {video.extension.toUpperCase()}</button>
                 <button onClick={exportar} className="px-3 py-2 rounded-lg text-xs text-gray-300 border border-emerald-900/50">Volver a exportar</button>

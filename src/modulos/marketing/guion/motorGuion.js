@@ -424,8 +424,8 @@ export function dibujarFrameGuion(ctx, linea, t, rec) {
     }
   }
 
-  // Entrada desde negro y salida a negro
-  const negro = Math.max(1 - clamp(t / 0.35), clamp((t - (total - 0.6)) / 0.6));
+  // Salida a negro. El inicio va directo a la imagen: Instagram y TikTok muestran el primer cuadro.
+  const negro = clamp((t - (total - 0.6)) / 0.6);
   if (negro > 0) {
     ctx.fillStyle = `rgba(0,0,0,${negro})`;
     ctx.fillRect(0, 0, W, H);

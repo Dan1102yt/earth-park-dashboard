@@ -1,6 +1,7 @@
 // Lu (community manager): preparar archivos para Instagram y hablar con el Worker que publica.
 import { supabase } from "../../../compartido/lib/supabaseClient";
 import { marcarPlan, lunesDe } from "./usePlan";
+import { portadaAutomatica } from "./portada";
 import { asegurarCierre, PALABRA_CLAVE } from "../../../compartido/utilidades/origenReservas";
 
 const LIMITE_MB = 50; // máximo por archivo en Supabase (plan gratis)
@@ -36,8 +37,10 @@ export const canvasAJpeg = (canvas) => new Promise((r) => canvas.toBlob(r, "imag
  * Le entrega a Lu una pieza terminada: sube los archivos y deja la publicación "lista" para programar.
  * Si la pieza no venía del plan de la Oficina (planId vacío), crea la publicación en el plan.
  * fecha (opcional, ISO): si viene, queda programada de una vez.
+ * portada (opcional, JPEG): imagen del Reel en el perfil. Si no viene, se saca el mejor cuadro del video.
+ * En un Reel, media_urls queda como [video, portada].
  */
-export async function enviarALu(planId, { tipo, archivos, caption, tema, fecha = null, resultadoId = null }) {
+export async function enviarALu(planId, { tipo, archivos, caption, tema, fecha = null, resultadoId = null, portada = null }) {
   if (!supabase) throw new Error("Supabase no está configurado");
   if (!archivos?.length) throw new Error("No hay archivos para enviar");
   if (tipo === "reel") {
@@ -69,6 +72,11 @@ export async function enviarALu(planId, { tipo, archivos, caption, tema, fecha =
   }
   const urls = [];
   for (const a of archivos) urls.push(await subir(a, tipo === "reel" ? "mp4" : "jpg"));
+  if (tipo === "reel") {
+    // Si no se puede sacar la portada, el video sale igual: el Worker pide un cuadro del segundo 2
+    const p = portada || await portadaAutomatica(archivos[0]).catch(() => null);
+    if (p) urls.push(await subir(p, "jpg"));
+  }
   // Regla de Lu (cerebro/agentes.md): el caption termina con "Comenta <palabra_clave> y te mando precios y fechas libres."
   const { data: pieza } = await supabase.from("contenido_plan").select("palabra_clave").eq("id", id).maybeSingle();
   await marcarPlan(id, {

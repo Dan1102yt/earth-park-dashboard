@@ -872,7 +872,9 @@ async function crearContenedor(cta, igId, fila) {
   if (!urls.length) throw new Error("La publicación no tiene archivos (envíala desde el carrusel o el video)");
   const caption = (fila.caption || "").slice(0, 2200);
   if (fila.tipo === "reel") {
-    const c = await ig(cta, `${igId}/media`, { metodo: "POST", params: { media_type: "REELS", video_url: urls[0], caption, share_to_feed: "true" } });
+    // Sin portada, Instagram usa el primer cuadro (puede ser negro). media_urls = [video, portada]; si no hay portada, el cuadro del segundo 2.
+    const portada = urls[1] ? { cover_url: urls[1] } : { thumb_offset: "2000" };
+    const c = await ig(cta, `${igId}/media`, { metodo: "POST", params: { media_type: "REELS", video_url: urls[0], caption, share_to_feed: "true", ...portada } });
     return c.id;
   }
   if (urls.length === 1) {
