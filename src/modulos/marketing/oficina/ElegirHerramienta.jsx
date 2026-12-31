@@ -39,7 +39,7 @@ export default function ElegirHerramienta({ pieza, onElegir, onCerrar }) {
             </span>
           </button>
         ))}
-        <p className="text-xs text-gray-400">Cualquiera parte del tema y el gancho que ya aprobaste. Si ya tiene guion, se conservan las mismas palabras.</p>
+        <p className="text-xs text-gray-400 pb-4">Cualquiera parte del tema y el gancho que ya aprobaste. Si ya tiene guion, se conservan las mismas palabras.</p>
       </div>
     </div>,
     document.body,
