@@ -14,6 +14,11 @@
 - **Precios**: aquí se cambian precios y costos de cada actividad, el itinerario y las fotos por defecto de cada plan, y los descuentos. Es la fuente única.
 - **Cotizaciones → Nueva**: eliges el plan, las fechas y quiénes vienen (adultos, niños de 5+ y menores de 5, que no pagan). Puedes quitar o agregar actividades por día, cambiar el precio solo para esa cotización, elegir fotos (web, Drive o subidas) y editar el saludo.
 - **PDF**: guarda la cotización, descarga la propuesta y deja una copia en Supabase Storage (`videos/cotizaciones/`) para enviarla por WhatsApp.
+- **Celebración**: agrega un cumpleaños o aniversario con su tarjeta, su foto y su precio aparte.
+- **Recorridos a elección**: dos o tres opciones con foto entre las que el cliente elige.
+- **Textos de la propuesta**: título de la portada, qué incluye, plazo para confirmar y cambio de fecha. Lo que dejes vacío se llena solo. Cambio de fecha: si faltan 7 días o menos para la llegada no se puede cambiar; si faltan más, la regla normal (`propuesta.js`).
+- **Subir PDF**: sube una cotización hecha por fuera (máximo 15 MB). La IA la lee y abre una cotización llena para revisarla; nada se guarda hasta que tocas Guardar. El total es el del PDF, en una sola línea, y las actividades entran con precio 0 y el costo del catálogo. El PDF original es el que se comparte por WhatsApp, salvo que toques "Usar el del panel".
+- Todo esto se guarda en `cotizaciones.cliente.propuesta` y en `items`/`fotos`: no necesita SQL nuevo.
 - **Habitaciones**: en los planes con noche (2D1N, 3D2N y Noche con desayuno) eliges qué habitación toma cada grupo, cuántos pagan y cuántos menores de 5 vienen. La app avisa si una habitación ya está ocupada esas noches o si se pasa de la capacidad.
 - **Noche con desayuno**: plan solo de hospedaje. Se cobra por habitación y por noche (no por persona) y el PDF muestra las habitaciones, "desayuno incluido" y la hora de llegada (3 p. m.) y de salida (1 p. m.).
 - Estados: Borrador → Aprobada → Enviada → Reservada (o Descartada). El agente de WhatsApp creará borradores con `origen = whatsapp` para que ustedes los aprueben.

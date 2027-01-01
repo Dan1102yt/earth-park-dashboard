@@ -19,6 +19,8 @@ export const ESTADOS = {
 };
 
 export const CODIGO_GUIA = "GUI";
+/** Línea con el valor cerrado del plan, cuando la cotización se leyó de un PDF que no trae precio por actividad. */
+export const CODIGO_PLAN_PDF = "PDF";
 
 const n = (v) => Math.max(0, Math.round(Number(v) || 0));
 
@@ -85,11 +87,13 @@ export function calcularCotizacion({ items = [], adultos = 0, ninos5 = 0, menore
   let costo = 0;
   let faltanCostos = false;
   let habitaciones = 0;
+  let celebracion = 0;
 
   for (const it of items) {
     const valor = valorLinea(it, pagan);
     subtotal += valor;
     if (it.unidad === "habitacion_noche") habitaciones += valor;
+    if (it.codigo === "CEL") celebracion += valor;
     const c = costoLinea(it, pagan);
     if (c == null) faltanCostos = true;
     else costo += c;
@@ -130,6 +134,7 @@ export function calcularCotizacion({ items = [], adultos = 0, ninos5 = 0, menore
     extras,
     subtotal,
     habitaciones,
+    celebracion,
     descuento: pct,
     descuentoValor,
     guia: guiaValor,
@@ -156,12 +161,12 @@ const fechaDe = (iso, mas = 0) => {
   return new Date(Date.UTC(a, m - 1, d + mas));
 };
 
-/** "Día 1 · Viernes 15 de enero" (o "Día 1" si no hay fecha). */
-export function tituloDia(llegada, i) {
+/** "Día 1 · Viernes 15 de enero" (o "Día 1" si no hay fecha). Con `anio` agrega "de 2027". */
+export function tituloDia(llegada, i, anio = false) {
   if (!llegada) return `Día ${i + 1}`;
   const f = fechaDe(llegada, i);
   const dia = DIAS[f.getUTCDay()];
-  return `Día ${i + 1} · ${dia[0].toUpperCase()}${dia.slice(1)} ${f.getUTCDate()} de ${MESES[f.getUTCMonth()]}`;
+  return `Día ${i + 1} · ${dia[0].toUpperCase()}${dia.slice(1)} ${f.getUTCDate()} de ${MESES[f.getUTCMonth()]}${anio ? ` de ${f.getUTCFullYear()}` : ""}`;
 }
 
 /** "15 de enero" · "15 y 16 de enero" · "15, 16 y 17 de enero" · "31 de enero y 1 de febrero" */
@@ -197,5 +202,7 @@ export const esSoloHospedaje = (cot, plan) => (plan?.id || cot?.plan_id) === PLA
 export function itemsConHabitaciones(items = [], habitaciones = [], noches = 1, soloHospedaje = false, cfg = HABITACIONES) {
   const sinHab = items.filter((i) => i.unidad !== "habitacion_noche");
   if (!soloHospedaje) return sinHab;
-  return [...habitaciones.filter((h) => h?.id).map((h) => lineaHabitacion(h, noches, cfg)), ...sinHab];
+  // Si el valor total vino de un PDF, las habitaciones solo se asignan (su precio ya está en ese total)
+  const cerrado = items.some((i) => i.codigo === CODIGO_PLAN_PDF);
+  return [...habitaciones.filter((h) => h?.id).map((h) => ({ ...lineaHabitacion(h, noches, cfg), ...(cerrado ? { precio: 0 } : {}) })), ...sinHab];
 }

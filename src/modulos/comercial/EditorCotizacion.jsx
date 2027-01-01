@@ -1,7 +1,7 @@
 // Armar o editar una cotización: plan, personas, actividades por día, fotos, mensaje y PDF.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Trash2, Plus, Eye, Download, Save, Check, Send, CalendarCheck, X, Copy, ImageIcon, RefreshCw } from "lucide-react";
+import { ArrowLeft, Trash2, Plus, Eye, Download, Save, Check, Send, CalendarCheck, X, Copy, ImageIcon, RefreshCw, FileText } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import { useReservas } from "../../compartido/contexto/ReservasContext";
 import { reservaDesdeCotizacion, esReservaDeCotizacion, actualizarReservaDesdeCotizacion, diferenciasReserva } from "./aReserva";
@@ -11,6 +11,8 @@ import {
   esSoloHospedaje, itemsConHabitaciones, PLAN_NOCHE, personasQuePagan,
 } from "./calculo";
 import { HABITACIONES, repartir } from "../../configuracion/habitacionesConfig";
+import SeccionPropuesta from "./SeccionPropuesta";
+import { esCelebracion } from "./propuesta";
 import SeccionHabitaciones from "./SeccionHabitaciones";
 import { guardarCotizacion, subirPdf, urlFoto, cargarPiezas, cargarGastos } from "./datos";
 import { CANALES_VENTA, completarOrigen, detectarCodigo } from "../../compartido/utilidades/origenReservas";
@@ -68,7 +70,7 @@ function Numero({ label, value, onChange, min = 0 }) {
   );
 }
 
-export default function EditorCotizacion({ inicial, catalogo, planes, descuentos, empresa, onVolver, onGuardada }) {
+export default function EditorCotizacion({ inicial, catalogo, planes, descuentos, empresa, avisosPdf = [], onVolver, onGuardada }) {
   const { usuario } = useAuth();
   const { state, dispatch } = useReservas();
   const [cot, setCot] = useState(inicial);
@@ -116,7 +118,9 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     if (!p) return;
     const tocado = cot.id && cot.plan_id !== id;
     if (tocado && !window.confirm("Al cambiar de plan se reemplazan las actividades, las fotos y el mensaje. ¿Seguimos?")) return;
-    const base = { plan_id: id, items: itemsDesdePlan(p, catalogo), fotos: structuredClone(p.fotos || {}), mensaje: p.mensaje || "", dias_guia: p.dias || 1 };
+    // la celebración y las fotos de los recorridos son del cliente, no del plan: se conservan
+    const { especial, opciones, grande } = cot.fotos || {};
+    const base = { plan_id: id, items: [...itemsDesdePlan(p, catalogo), ...cot.items.filter(esCelebracion)], fotos: { ...structuredClone(p.fotos || {}), ...(especial && { especial }), ...(opciones && { opciones }), ...(grande && { grande }) }, mensaje: p.mensaje || "", dias_guia: p.dias || 1 };
     if (id === PLAN_NOCHE) cambiar({ ...base, ...datosNoche(cot, p, catalogo) });
     else cambiar({ ...base, ...(cot.noches != null ? { noches: null } : {}) });
   };
@@ -159,7 +163,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     const { tipo, i } = eligiendo;
     setCot((c) => {
       const fotos = { ...c.fotos };
-      if (tipo === "portada") fotos.portada = ref;
+      if (["portada", "especial", "grande"].includes(tipo)) fotos[tipo] = ref;
       else { const arr = [...(fotos[tipo] || [])]; arr[i] = ref; fotos[tipo] = arr; }
       return { ...c, fotos };
     });
@@ -226,9 +230,13 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     setTimeout(() => setAviso(""), 2500);
   };
 
+  const propuesta = cot.cliente?.propuesta || {};
+  const nOpciones = propuesta.opciones?.lista?.length || 0;
+  const pdfCliente = propuesta.pdf_original || cot.pdf_url; // el PDF subido manda sobre el que arma el panel
+
   const verPrevia = async () => {
     setOcupado("previa");
-    setVista(await prepararImagenes(cot.fotos, t.dias, empresa));
+    setVista(await prepararImagenes(cot.fotos, t.dias, empresa, nOpciones));
     setOcupado("");
   };
 
@@ -238,7 +246,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     if (!g) return;
     setOcupado("pdf");
     try {
-      const recursos = vista || (await prepararImagenes(g.fotos, t.dias, empresa));
+      const recursos = vista || (await prepararImagenes(g.fotos, t.dias, empresa, nOpciones));
       setParaPdf({ cot: g, ...recursos });
       await new Promise((r) => setTimeout(r, 400)); // esperar a que se dibujen las hojas fuera de pantalla
       const blob = await generarPdf(hojasRef.current);
@@ -267,8 +275,8 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
     `*${plan?.nombre || ""}* · ${fechasTexto(cot.llegada, soloHospedaje ? noches + 1 : t.dias)}`,
     quienesVienen(cot),
     `Total: *${pesos(t.total)}* (${pesos(t.porPersona)} por persona que paga)`,
-    t.guia ? `Si prefieren ir sin guía: ${pesos(t.totalSinGuia)}` : "",
-    cot.pdf_url ? `Propuesta completa: ${cot.pdf_url}` : "",
+    t.guia && propuesta.guia_opcional ? `Si prefieren ir sin guía: ${pesos(t.totalSinGuia)}` : "",
+    pdfCliente ? `Propuesta completa: ${pdfCliente}` : "",
     "Para separar la fecha: 50 % de anticipo. ¿Te ayudo con algo más?",
   ].filter(Boolean).join("\n");
 
@@ -293,6 +301,20 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
         <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: `${estado.color}22`, color: estado.color }}>{estado.nombre}</span>
         {cot.origen === "whatsapp" && <span className="text-xs text-sky-300">armada por el agente de WhatsApp</span>}
       </div>
+
+      {propuesta.pdf_original && (
+        <div className="glass-card p-4 border border-lime-400/30 space-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <p className="text-gray-200 flex-1 min-w-[220px]">Leída de un PDF{propuesta.numero_pdf ? ` (N° ${propuesta.numero_pdf})` : ""}. Ese PDF es el que se comparte por WhatsApp.</p>
+            <a href={propuesta.pdf_original} target="_blank" rel="noopener noreferrer" className="text-lime-300 flex items-center gap-1"><FileText className="w-4 h-4" /> Ver el PDF</a>
+            <button onClick={() => setCot((c) => ({ ...c, pdf_url: c.pdf_url === c.cliente.propuesta.pdf_original ? null : c.pdf_url, cliente: { ...c.cliente, propuesta: { ...c.cliente.propuesta, pdf_original: "" } } }))} className="text-gray-400 hover:text-white">Usar el del panel</button>
+          </div>
+          {avisosPdf.length > 0 && (
+            <div className="text-sm text-amber-300"><p className="font-semibold">Revisa antes de guardar:</p>
+              <ul className="list-disc pl-5">{avisosPdf.map((a) => <li key={a}>{a}</li>)}</ul></div>
+          )}
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-[1fr_320px] gap-4 items-start">
         <div className="space-y-4 min-w-0">
@@ -376,7 +398,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
             </div>
             <label className="flex items-center gap-2 mt-3 text-sm text-gray-200">
               <input type="checkbox" checked={!!cot.incluir_guia} onChange={(e) => cambiar({ incluir_guia: e.target.checked })} className="w-4 h-4 accent-lime-400" />
-              Incluir guía en el total (en la propuesta dice que es opcional y muestra el valor sin guía)
+              Incluir guía en el total (en la propuesta sale dentro del valor del plan)
             </label>
           </Seccion>
 
@@ -386,7 +408,7 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
                 <div key={d}>
                   {!soloHospedaje && <p className="text-sm font-semibold text-orange-300 mb-2">{tituloDia(cot.llegada, d)}</p>}
                   <div className="space-y-1.5">
-                    {cot.items.map((it, k) => ((it.dia || 1) !== d + 1 ? null : (
+                    {cot.items.map((it, k) => ((it.dia || 1) !== d + 1 || esCelebracion(it) ? null : (
                       <div key={k} className="flex items-center gap-2 bg-black/20 rounded-lg px-2.5 py-1.5">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm text-white truncate">{it.actividad}</p>
@@ -428,6 +450,9 @@ export default function EditorCotizacion({ inicial, catalogo, planes, descuentos
             </div>
             <p className="text-xs text-gray-500 mt-3">Cambiar el precio aquí solo afecta esta cotización. Para cambiarlo siempre, ve a Precios.</p>
           </Seccion>
+
+          <SeccionPropuesta cot={cot} plan={plan} totales={t} nDias={nDias} soloHospedaje={soloHospedaje} onCambiar={setCot}
+            Seccion={Seccion} Miniatura={Miniatura} onFoto={setEligiendo} campo={campo} etiqueta={etiqueta} />
 
           <Seccion titulo="Fotos de la propuesta">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

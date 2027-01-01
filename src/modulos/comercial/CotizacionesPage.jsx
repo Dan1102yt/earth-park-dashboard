@@ -1,13 +1,14 @@
 // Cotizaciones: lista y editor. Las que arme el agente de WhatsApp llegarán aquí como borrador para aprobarlas.
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, FileText } from "lucide-react";
+import { Plus, FileText, Upload } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import { useReservas } from "../../compartido/contexto/ReservasContext";
 import { reservaDesdeCotizacion, esReservaDeCotizacion } from "./aReserva";
 import PageHeader from "../../compartido/componentes/PageHeader";
-import { cargarCatalogo, cargarDescuentos, cargarPlanes, listarCotizaciones, cargarEmpresa, MENSAJE_FALTA_14 } from "./datos";
+import { cargarCatalogo, cargarDescuentos, cargarPlanes, listarCotizaciones, cargarEmpresa, subirPdfOriginal, MENSAJE_FALTA_14 } from "./datos";
 import { ESTADOS, pesos, fechasTexto, PLAN_NOCHE } from "./calculo";
+import { leerPdf, cotizacionDesdePdf, revisarArchivo } from "./importarPdf";
 import EditorCotizacion, { cotizacionNueva } from "./EditorCotizacion";
 
 export default function CotizacionesPage() {
@@ -18,6 +19,8 @@ export default function CotizacionesPage() {
   const [error, setError] = useState("");
   const [filtro, setFiltro] = useState("activas");
   const [abierta, setAbierta] = useState(null);
+  const [avisosPdf, setAvisosPdf] = useState([]);
+  const [leyendo, setLeyendo] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -30,6 +33,25 @@ export default function CotizacionesPage() {
     }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
+
+  // Subir una cotización hecha por fuera: la IA la lee y se abre llena para revisarla (no se guarda sola)
+  const subirCotizacion = async (archivo) => {
+    const problema = revisarArchivo(archivo);
+    if (problema) { setError(problema); return; }
+    setError("");
+    setLeyendo(true);
+    try {
+      const leido = await leerPdf(archivo, datos.planes, datos.catalogo);
+      const pdfUrl = await subirPdfOriginal(archivo);
+      const { cot, avisos } = cotizacionDesdePdf(leido, { ...datos, pdfUrl, usuario, existentes: lista });
+      setAvisosPdf(avisos);
+      setAbierta(cot);
+    } catch (e) {
+      setError(`No se pudo leer el PDF: ${e.message}`);
+    } finally {
+      setLeyendo(false);
+    }
+  };
 
   // Desde Reservas → "Nueva cotización" (toda reserva nace de una cotización)
   const [params, setParams] = useSearchParams();
@@ -48,8 +70,8 @@ export default function CotizacionesPage() {
 
   if (abierta && datos) {
     return (
-      <EditorCotizacion key={abierta.id || "nueva"} inicial={abierta} {...datos}
-        onVolver={() => setAbierta(null)} onGuardada={actualizarEnLista} />
+      <EditorCotizacion key={abierta.id || "nueva"} inicial={abierta} {...datos} avisosPdf={avisosPdf}
+        onVolver={() => { setAbierta(null); setAvisosPdf([]); }} onGuardada={actualizarEnLista} />
     );
   }
 
@@ -63,10 +85,17 @@ export default function CotizacionesPage() {
         title="Cotizaciones"
         subtitle={porAprobar ? `${porAprobar} por revisar y aprobar` : "Arma la propuesta, apruébala y descarga el PDF para el cliente"}
         action={
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <label className={`btn-secondary w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer ${!datos?.planes.length || leyendo ? "opacity-40 pointer-events-none" : ""}`}>
+            <Upload className="w-5 h-5" /> {leyendo ? "Leyendo el PDF…" : "Subir PDF"}
+            <input type="file" accept="application/pdf,.pdf" className="hidden" disabled={!datos?.planes.length || leyendo}
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) subirCotizacion(f); }} />
+          </label>
           <button disabled={!datos?.planes.length} onClick={() => setAbierta(cotizacionNueva(datos.planes[0], datos.catalogo, usuario))}
             className="btn-primary w-full sm:w-auto flex items-center justify-center gap-2 disabled:opacity-40">
             <Plus className="w-5 h-5" /> Nueva cotización
           </button>
+          </div>
         }
       />
       {error && <p className="text-sm text-amber-300 glass-card p-3 mb-4">{error}</p>}
@@ -103,7 +132,7 @@ export default function CotizacionesPage() {
             return (
               <button key={c.id} onClick={() => setAbierta(c)} className="glass-card-hover p-4 text-left">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-gray-400">N° {c.numero}{c.origen === "whatsapp" ? " · WhatsApp" : ""}</span>
+                  <span className="text-xs text-gray-400">N° {c.numero}{c.origen === "whatsapp" ? " · WhatsApp" : ""}{c.cliente?.propuesta?.numero_pdf ? ` · PDF N° ${c.cliente.propuesta.numero_pdf}` : ""}</span>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ background: `${e.color}22`, color: e.color }}>{e.nombre}</span>
                 </div>
                 <p className="text-white font-semibold mt-1 truncate">{c.cliente?.nombre || "Sin nombre"}</p>

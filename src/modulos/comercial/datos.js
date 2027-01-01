@@ -116,6 +116,14 @@ export async function subirPdf(blob, cot) {
   return sb().storage.from("videos").getPublicUrl(ruta).data.publicUrl;
 }
 
+/** Guarda el PDF que se subió (hecho por fuera del panel). El nombre no lleva datos del cliente. */
+export async function subirPdfOriginal(archivo) {
+  const ruta = `cotizaciones/subidas/${crypto.randomUUID()}.pdf`;
+  const { error } = await sb().storage.from("videos").upload(ruta, archivo, { contentType: "application/pdf" });
+  if (error) throw new Error(`No se pudo guardar el PDF: ${explicarSubida(error.message)}`);
+  return sb().storage.from("videos").getPublicUrl(ruta).data.publicUrl;
+}
+
 /** Traduce el error de Supabase cuando el bucket no acepta ese tipo de archivo. */
 export const explicarSubida = (msg) =>
   /mime type/i.test(msg) ? "ese tipo de archivo aún no está permitido. Corre base-de-datos/10_bucket_imagenes_pdf.sql en Supabase." : msg;

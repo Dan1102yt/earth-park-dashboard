@@ -2,6 +2,8 @@
 
 Registro corto del porqué de las cosas. Agrega las nuevas arriba.
 
+- **2027-01 · Cotizaciones en PDF hechas por fuera.** Se suben en Cotizaciones y la IA llena los datos, pero siempre los revisa una persona antes de guardar. El total del PDF no se recalcula y el PDF original es el que recibe el cliente.
+- **2027-01 · Cambio de fecha según la cercanía.** Si faltan 7 días o menos para la llegada, no hay cambio de fecha después de pagar; si faltan más, sigue la regla normal.
 - **2026-12 · Audio original de los videos, a elección.** En Video con guion cada video entra en silencio, salvo que se marque la casilla en su tramo. Con audio va a velocidad normal (sin ponerse lento), la música baja sola y el narrador siempre queda por encima.
 - **2026-12 · La herramienta se elige al producir.** "Producir" pregunta con qué hacer el video. Ninguna es la obligatoria, y todas parten de lo aprobado: cambiar de herramienta no cambia el guion.
 - **2026-12 · Escenas animadas con IA apagadas por defecto.** Cuestan por segundo: solo se animan si Oscar marca la casilla, y vuelve a estar apagada cada vez que se abre la página.

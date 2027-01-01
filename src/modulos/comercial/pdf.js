@@ -7,16 +7,21 @@ const BASE = import.meta.env.BASE_URL || "/";
 const seguro = (p) => p.catch(() => "");
 
 /** Recorta todas las fotos de la cotización. Si una falla, esa queda vacía (no daña el resto). */
-export async function prepararImagenes(fotos = {}, dias = 1, empresa = null) {
-  const [pw, ph] = dias >= 3 ? TAM_FOTOS.portadaCompacta : TAM_FOTOS.portada;
-  const [portada, logo, animales, ...resto] = await Promise.all([
-    seguro(fotoRecortada(fotos.portada, pw, ph)),
+export async function prepararImagenes(fotos = {}, dias = 1, empresa = null, nOpciones = 0) {
+  const foto = (ref, tam) => seguro(fotoRecortada(ref, ...tam));
+  const varias = (lista, k, tam) => Promise.all(Array.from({ length: k }, (_, i) => foto(lista?.[i], tam)));
+  const [portada, logo, animales, deDias, tira, especial, opciones, grande, logosEmpresa] = await Promise.all([
+    foto(fotos.portada, TAM_FOTOS.portada),
     seguro(cargarComoDataUrl(`${BASE}logo-earth-park.png`)),
     cargarAnimales(),
-    ...Array.from({ length: dias }, (_, i) => seguro(fotoRecortada(fotos.dias?.[i], ...TAM_FOTOS.dia))),
-    ...[0, 1, 2].map((i) => seguro(fotoRecortada(fotos.tira?.[i], ...TAM_FOTOS.tira))),
+    varias(fotos.dias, dias, TAM_FOTOS.dia),
+    varias(fotos.tira, 3, TAM_FOTOS.tira),
+    foto(fotos.especial, TAM_FOTOS.dia),
+    varias(fotos.opciones, nOpciones, TAM_FOTOS.opcion),
+    nOpciones ? foto(fotos.grande || fotos.tira?.[0], TAM_FOTOS.grande) : "",
+    prepararLogos(empresa),
   ]);
-  return { imgs: { portada, dias: resto.slice(0, dias), tira: resto.slice(dias) }, logo, animales, logosEmpresa: await prepararLogos(empresa) };
+  return { imgs: { portada, dias: deDias, tira, especial, opciones, grande }, logo, animales, logosEmpresa };
 }
 
 /** Logos de pagos y redes: el subido en Precios → Empresa, o un ícono genérico si no hay. */
@@ -85,10 +90,26 @@ export async function generarPdf(nodo) {
   await document.fonts?.ready;
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
   const hojas = [...nodo.querySelectorAll("[data-hoja]")];
+  // Tailwind vuelve "block" todas las imágenes y html2canvas usa una suelta en el body para medir la línea base del texto:
+  // sin esto, las letras salen corridas hacia abajo en botones y recuadros.
+  const ajuste = document.createElement("style");
+  ajuste.textContent = "body > div > img[width='1'][height='1']{display:inline!important}";
+  document.head.appendChild(ajuste);
+  try {
   for (let i = 0; i < hojas.length; i++) {
     const lienzo = await html2canvas(hojas[i], { scale: 2, useCORS: true, backgroundColor: "#fbfaf5", logging: false });
     if (i > 0) pdf.addPage();
     pdf.addImage(lienzo.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, 210, 297, undefined, "FAST");
+    // La hoja es una imagen: los botones se vuelven enlaces que se pueden tocar
+    const marco = hojas[i].getBoundingClientRect();
+    const mm = 210 / marco.width;
+    hojas[i].querySelectorAll("[data-enlace]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      pdf.link((r.left - marco.left) * mm, (r.top - marco.top) * mm, r.width * mm, r.height * mm, { url: el.dataset.enlace });
+    });
+  }
+  } finally {
+    ajuste.remove();
   }
   return pdf.output("blob");
 }
