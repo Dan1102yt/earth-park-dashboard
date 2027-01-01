@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { totalCarrito, vueltoEfectivo, utilidadVenta, resumenVentas, agregarAlCarrito } from "../src/modulos/tienda/calculoTienda";
+import { totalCarrito, vueltoEfectivo, utilidadVenta, resumenVentas, agregarAlCarrito, aplicarPrecios, faltaPrecio } from "../src/modulos/tienda/calculoTienda";
 
 describe("caja de la tienda", () => {
   it("suma el carrito (2 pocillos a 18k + arete 10k)", () => {
@@ -26,6 +26,18 @@ describe("caja de la tienda", () => {
     expect(r.porMetodo.llave).toBe(36000);
     expect(r.utilidad).toBe(3000);
     expect(r.sinCosto).toBe(1);
+  });
+  it("pieza única: se registra sin precio y se le pone después", () => {
+    const venta = { recibido: 100000, items: [{ nombre: "Pintura en cerámica", producto_id: null, precio: null, costo: null, cantidad: 1 }] };
+    expect(faltaPrecio(venta.items)).toBe(true);
+    expect(aplicarPrecios(venta, venta.items)).toMatchObject({ total: 0, recibido: 100000, vuelto: null });
+    expect(utilidadVenta([{ precio: null, costo: 5000, cantidad: 1 }])).toBeNull();
+    const conPrecio = [{ ...venta.items[0], precio: 80000, costo: 50000 }];
+    expect(aplicarPrecios(venta, conPrecio)).toMatchObject({ total: 80000, recibido: 100000, vuelto: 20000 });
+    expect(utilidadVenta(conPrecio)).toBe(30000);
+    // Si el total supera lo anotado como recibido, ese dato ya no sirve
+    expect(aplicarPrecios({ recibido: 50000 }, conPrecio)).toMatchObject({ recibido: null, vuelto: null });
+    expect(aplicarPrecios({ recibido: null }, conPrecio)).toMatchObject({ total: 80000, recibido: null, vuelto: null });
   });
   it("agregar el mismo producto suma cantidad", () => {
     const a = agregarAlCarrito([], { clave: "x", precio: 2000 });

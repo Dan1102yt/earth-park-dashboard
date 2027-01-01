@@ -1,11 +1,12 @@
 // Caja de la tienda de souvenirs: tocar productos, elegir cómo pagan y registrar la venta.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Minus, Plus, Trash2, Check, Banknote, KeyRound, ArrowLeftRight, ShoppingBag, PackagePlus } from "lucide-react";
+import { Minus, Plus, Trash2, Check, Banknote, KeyRound, ArrowLeftRight, ShoppingBag, PackagePlus, Pencil } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import PageHeader from "../../compartido/componentes/PageHeader";
 import { formatCOP } from "../../compartido/utilidades/formatCOP";
-import { cargarProductos, ventasDelRango, guardarVenta, borrarVenta } from "./datos";
-import { METODOS, totalCarrito, unidadesCarrito, vueltoEfectivo, resumenVentas, agregarAlCarrito, rangoDia, hoyISO } from "./calculoTienda";
+import { cargarProductos, ventasDelRango, guardarVenta, actualizarVenta, ventasSinPrecio, borrarVenta } from "./datos";
+import { METODOS, totalCarrito, unidadesCarrito, vueltoEfectivo, resumenVentas, agregarAlCarrito, rangoDia, hoyISO, faltaPrecio, numeroONada } from "./calculoTienda";
+import EditarVenta from "./EditarVenta";
 
 const ICONOS = { efectivo: Banknote, llave: KeyRound, transferencia: ArrowLeftRight };
 // Atajos de billetes para el efectivo recibido
@@ -24,6 +25,8 @@ export default function TiendaPage() {
   const [dia, setDia] = useState(hoyISO());
   const [ventas, setVentas] = useState([]);
   const [otro, setOtro] = useState(null); // { nombre, precio } para algo que no está en la lista
+  const [editando, setEditando] = useState(null); // venta abierta para poner precios
+  const [sinPrecio, setSinPrecio] = useState([]); // ventas de cualquier día con precios pendientes
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -38,10 +41,14 @@ export default function TiendaPage() {
   useEffect(() => {
     cargarProductos().then((p) => setProductos(p.filter((x) => x.activo))).catch((e) => setError(e.message));
   }, []);
+  // Solo es un recordatorio: si falla, la caja sigue funcionando
+  const cargarSinPrecio = useCallback(() => { if (esAdmin) ventasSinPrecio().then(setSinPrecio).catch(() => {}); }, [esAdmin]);
+  useEffect(() => { cargarSinPrecio(); }, [cargarSinPrecio]);
   useEffect(() => { cargarVentas(dia); }, [dia, cargarVentas]);
 
   const total = totalCarrito(carrito);
-  const vuelto = vueltoEfectivo(total, recibido);
+  const pendiente = faltaPrecio(carrito);
+  const vuelto = pendiente ? null : vueltoEfectivo(total, recibido);
   const resumen = useMemo(() => resumenVentas(ventas), [ventas]);
 
   const tocar = (p) => {
@@ -49,10 +56,10 @@ export default function TiendaPage() {
     setCarrito((c) => agregarAlCarrito(c, { clave: p.id, producto_id: p.id, nombre: p.nombre, precio: p.precio, costo: p.costo }));
   };
   const cantidad = (i, d) => setCarrito((c) => c.map((x, k) => (k === i ? { ...x, cantidad: Math.max(0, x.cantidad + d) } : x)).filter((x) => x.cantidad > 0));
-  const precioLinea = (i, v) => setCarrito((c) => c.map((x, k) => (k === i ? { ...x, precio: Math.max(0, Number(v) || 0) } : x)));
+  const precioLinea = (i, v) => setCarrito((c) => c.map((x, k) => (k === i ? { ...x, precio: numeroONada(v) } : x)));
   const agregarOtro = () => {
-    const precio = Number(otro.precio) || 0;
-    if (!otro.nombre.trim() || !precio) return;
+    const precio = numeroONada(otro.precio); // vacío = se pone después, entrando a la venta
+    if (!otro.nombre.trim()) return;
     setCarrito((c) => agregarAlCarrito(c, { clave: `otro-${otro.nombre.trim()}`, producto_id: null, nombre: otro.nombre.trim(), precio, costo: null }));
     setOtro(null);
   };
@@ -60,7 +67,7 @@ export default function TiendaPage() {
   const registrar = async () => {
     setError("");
     if (!carrito.length) return;
-    if (metodo === "efectivo" && recibido !== "" && vuelto == null) { setError("El efectivo recibido no alcanza para pagar el total."); return; }
+    if (metodo === "efectivo" && recibido !== "" && !pendiente && vuelto == null) { setError("El efectivo recibido no alcanza para pagar el total."); return; }
     setOcupado(true);
     try {
       // Si registran una venta de otro día (ej. la de un evento pasado), queda a mediodía de ese día
@@ -73,14 +80,24 @@ export default function TiendaPage() {
       });
       setVentas((l) => [v, ...l]);
       setCarrito([]); setRecibido(""); setNota("");
-      setAviso(`Venta registrada: ${formatCOP(v.total)}`);
+      setAviso(pendiente ? "Venta registrada. Falta ponerle precio." : `Venta registrada: ${formatCOP(v.total)}`);
+      if (pendiente) cargarSinPrecio();
       setTimeout(() => setAviso(""), 3000);
     } catch (e) { setError(e.message); } finally { setOcupado(false); }
   };
 
+  const guardarPrecios = async (venta, cambios) => {
+    const v = await actualizarVenta(venta.id, cambios);
+    setVentas((l) => l.map((x) => (x.id === v.id ? v : x)));
+    setEditando(null);
+    cargarSinPrecio();
+    setAviso(`Venta actualizada: ${formatCOP(v.total)}`);
+    setTimeout(() => setAviso(""), 3000);
+  };
+
   const quitarVenta = async (v) => {
     if (!window.confirm(`¿Borrar la venta de ${formatCOP(v.total)}?`)) return;
-    try { await borrarVenta(v.id); setVentas((l) => l.filter((x) => x.id !== v.id)); } catch (e) { setError(e.message); }
+    try { await borrarVenta(v.id); setVentas((l) => l.filter((x) => x.id !== v.id)); cargarSinPrecio(); } catch (e) { setError(e.message); }
   };
 
   return (
@@ -88,6 +105,12 @@ export default function TiendaPage() {
       <PageHeader title="Tienda" subtitle="Caja de souvenirs: toca el producto, elige cómo pagan y registra." />
       {error && <p className="text-sm text-amber-300 glass-card p-3 mb-4">{error}</p>}
       {aviso && <p className="text-sm text-lime-300 glass-card p-3 mb-4 flex items-center gap-2"><Check className="w-4 h-4" /> {aviso}</p>}
+      {sinPrecio.length > 0 && (
+        <button onClick={() => { setDia(hoyISO(new Date(sinPrecio[0].fecha))); document.getElementById("ventas-dia")?.scrollIntoView({ behavior: "smooth" }); }}
+          className="w-full text-left text-sm text-amber-300 glass-card p-3 mb-4">
+          {sinPrecio.length === 1 ? "Hay 1 venta" : `Hay ${sinPrecio.length} ventas`} con productos sin precio. Toca para ver {sinPrecio.length === 1 ? "su día" : "la más antigua"}.
+        </button>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Productos */}
@@ -109,6 +132,7 @@ export default function TiendaPage() {
           {!productos.length && !error && <p className="text-sm text-gray-400 mt-3">Todavía no hay productos. Corre base-de-datos/11_tienda.sql en Supabase.</p>}
           {otro && (
             <div className="glass-card p-3 mt-3 grid grid-cols-[1fr_120px_auto] gap-2 items-center">
+              <p className="col-span-3 text-xs text-gray-400">Si aún no sabes el precio, déjalo vacío y {esAdmin ? "ponlo" : "el administrador lo pone"} después en la venta.</p>
               <input className={campo} placeholder="Producto" value={otro.nombre} onChange={(e) => setOtro({ ...otro, nombre: e.target.value })} />
               <input className={campo} type="number" inputMode="numeric" placeholder="Precio" value={otro.precio} onChange={(e) => setOtro({ ...otro, precio: e.target.value })} />
               <button onClick={agregarOtro} className="btn-primary px-3">Agregar</button>
@@ -125,13 +149,13 @@ export default function TiendaPage() {
                 <div key={`${x.clave}-${i}`} className="flex items-center gap-2">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-white truncate">{x.nombre}</p>
-                    <input type="number" inputMode="numeric" value={x.precio} onChange={(e) => precioLinea(i, e.target.value)}
+                    <input type="number" inputMode="numeric" placeholder="Falta precio" value={x.precio ?? ""} onChange={(e) => precioLinea(i, e.target.value)}
                       className="w-24 bg-transparent border-b border-white/15 text-base text-gray-300 focus:outline-none focus:border-lime-400/60" aria-label="Precio unitario" />
                   </div>
                   <button onClick={() => cantidad(i, -1)} className="p-2 rounded-lg bg-white/5" aria-label="Quitar uno"><Minus className="w-4 h-4" /></button>
                   <span className="w-6 text-center text-white font-semibold">{x.cantidad}</span>
                   <button onClick={() => cantidad(i, 1)} className="p-2 rounded-lg bg-white/5" aria-label="Agregar uno"><Plus className="w-4 h-4" /></button>
-                  <span className="w-20 text-right text-sm text-gray-200">{formatCOP(x.precio * x.cantidad)}</span>
+                  <span className="w-20 text-right text-sm text-gray-200">{x.precio == null ? "—" : formatCOP(x.precio * x.cantidad)}</span>
                 </div>
               ))}
               <button onClick={() => setCarrito([])} className="text-xs text-gray-500 hover:text-red-400 flex items-center gap-1"><Trash2 className="w-3 h-3" /> Vaciar</button>
@@ -164,7 +188,7 @@ export default function TiendaPage() {
                 {BILLETES.map((b) => <button key={b} onClick={() => setRecibido(String(b))} className="text-xs px-2.5 py-1.5 rounded-full border border-white/10 text-gray-300">{formatCOP(b, { short: true })}</button>)}
                 {total > 0 && <button onClick={() => setRecibido(String(total))} className="text-xs px-2.5 py-1.5 rounded-full border border-white/10 text-gray-300">Exacto</button>}
               </div>
-              {recibido !== "" && (
+              {recibido !== "" && !pendiente && (
                 <p className={`text-lg font-bold ${vuelto == null ? "text-red-400" : "text-amber-300"}`}>
                   {vuelto == null ? "No alcanza" : `Vuelto: ${formatCOP(vuelto)}`}
                 </p>
@@ -183,7 +207,7 @@ export default function TiendaPage() {
       </div>
 
       {/* Ventas del día */}
-      <section className="mt-6 glass-card p-4">
+      <section id="ventas-dia" className="mt-6 glass-card p-4">
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide">Ventas del {dia === hoyISO() ? "día" : dia}</h2>
           <span className="text-lime-300 font-bold">{formatCOP(resumen.total)}</span>
@@ -199,7 +223,7 @@ export default function TiendaPage() {
         {esAdmin && resumen.cantidad > 0 && (
           <p className="text-xs text-gray-400 mb-3">
             Utilidad: <span className="text-lime-300 font-semibold">{formatCOP(resumen.utilidad)}</span>
-            {resumen.sinCosto > 0 && <span className="text-amber-300"> · {resumen.sinCosto} venta(s) con productos sin costo no cuentan</span>}
+            {resumen.sinCosto > 0 && <span className="text-amber-300"> · {resumen.sinCosto} venta(s) con productos sin precio o costo no cuentan</span>}
           </p>
         )}
         {!ventas.length ? <p className="text-sm text-gray-500">Aún no hay ventas este día.</p> : (
@@ -210,16 +234,19 @@ export default function TiendaPage() {
                   <p className="text-gray-200">{(v.items || []).map((i) => `${i.cantidad}× ${i.nombre}`).join(", ")}</p>
                   <p className="text-xs text-gray-500">
                     {new Date(v.fecha).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })} · {METODOS[v.metodo_pago] || v.metodo_pago}
-                    {v.recibido ? ` · pagó ${formatCOP(v.recibido)}, vuelto ${formatCOP(v.vuelto || 0)}` : ""}{v.nota ? ` · ${v.nota}` : ""}
+                    {v.recibido ? ` · pagó ${formatCOP(v.recibido)}${v.vuelto == null ? "" : `, vuelto ${formatCOP(v.vuelto)}`}` : ""}{v.nota ? ` · ${v.nota}` : ""}
                   </p>
+                  {faltaPrecio(v.items) && <p className="text-xs text-amber-300">Falta precio{esAdmin ? ": toca el lápiz para ponerlo" : ""}</p>}
                 </div>
                 <span className="text-white font-semibold whitespace-nowrap">{formatCOP(v.total)}</span>
+                {esAdmin && <button onClick={() => setEditando(v)} className={`p-1 hover:text-lime-300 ${faltaPrecio(v.items) ? "text-amber-300" : "text-gray-400"}`} aria-label="Poner precios"><Pencil className="w-4 h-4" /></button>}
                 {esAdmin && <button onClick={() => quitarVenta(v)} className="p-1 text-gray-600 hover:text-red-400" aria-label="Borrar venta"><Trash2 className="w-4 h-4" /></button>}
               </div>
             ))}
           </div>
         )}
       </section>
+      {editando && <EditarVenta venta={editando} onGuardar={guardarPrecios} onCerrar={() => setEditando(null)} />}
     </div>
   );
 }

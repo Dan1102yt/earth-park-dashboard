@@ -28,4 +28,8 @@ export const ventasDelRango = async (desde, hasta) =>
   revisar(await sb().from("tienda_ventas").select("*").gte("fecha", desde).lt("fecha", hasta).order("fecha", { ascending: false }));
 
 export const guardarVenta = async (v) => revisar(await sb().from("tienda_ventas").insert(v).select().single());
+export const actualizarVenta = async (id, cambios) => revisar(await sb().from("tienda_ventas").update(cambios).eq("id", id).select().single());
+/** Ventas de cualquier día con algún producto sin precio. */
+export const ventasSinPrecio = async () =>
+  revisar(await sb().from("tienda_ventas").select("id, fecha").contains("items", JSON.stringify([{ precio: null }])).order("fecha"));
 export const borrarVenta = async (id) => revisar(await sb().from("tienda_ventas").delete().eq("id", id));
