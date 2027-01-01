@@ -1,5 +1,6 @@
 // Lectura y escritura de Precios y Cotizaciones en Supabase (tablas de base-de-datos/08).
 import { supabase } from "../../compartido/lib/supabaseClient";
+import { siguienteNumero, numeroDelPdf } from "./calculo";
 import { completarOrigen, detectarCodigo } from "../../compartido/utilidades/origenReservas";
 
 const WORKER_URL = import.meta.env.VITE_WORKER_URL || "https://earth-park-proxy.davidroa1102.workers.dev";
@@ -97,12 +98,27 @@ export async function completarOrigenWhatsApp(cots = []) {
 // ── Habitaciones, noches y canal "Voz a voz" (base-de-datos/14_habitaciones_y_postvisita.sql) ──
 export const MENSAJE_FALTA_14 = "Faltan las columnas de habitaciones. Corre base-de-datos/14_habitaciones_y_postvisita.sql en Supabase → SQL Editor.";
 
-export async function guardarCotizacion(cot) {
+/** Número para una cotización: el del PDF subido si está libre; si no, el que sigue. */
+async function asignarNumero(cot) {
+  const [ultima] = revisar(await sb().from("cotizaciones").select("numero").order("numero", { ascending: false }).limit(1));
+  const delPdf = numeroDelPdf(cot, ultima?.numero);
+  if (delPdf) {
+    const usada = revisar(await sb().from("cotizaciones").select("id").eq("numero", delPdf).limit(1));
+    if (!usada.length) return delPdf;
+  }
+  return cot.numero || siguienteNumero(ultima?.numero);
+}
+
+export async function guardarCotizacion(cot, intentos = 3) {
   const fila = { ...cot, actualizado_at: new Date().toISOString() };
   if (!fila.id) delete fila.id;
-  if (!fila.numero) delete fila.numero;
+  // Nueva, o leída de un PDF cuando el panel aún numeraba por debajo de 100. Las reservadas no cambian: su reserva y sus egresos usan el número.
+  const pendiente = !fila.numero || (fila.numero < 100 && fila.estado !== "reservada" && !!fila.cliente?.propuesta?.numero_pdf);
+  if (pendiente) fila.numero = await asignarNumero(fila);
   // habitaciones y noches solo se envían si la cotización las usa (sin ellas se puede guardar aunque falte el SQL 14)
   const r = await sb().from("cotizaciones").upsert(fila).select().single();
+  // Otra persona guardó al mismo tiempo y tomó ese número: se busca el siguiente
+  if (pendiente && intentos > 1 && r.error?.code === "23505" && /numero/.test(r.error.message)) return guardarCotizacion(cot, intentos - 1);
   if (r.error && faltaOrigen(r.error.message) && /habitaciones|noches/.test(r.error.message)) throw new Error(MENSAJE_FALTA_14);
   if (r.error && /cotizaciones_canal_valido/.test(r.error.message)) throw new Error(MENSAJE_FALTA_14);
   if (r.error && faltaOrigen(r.error.message) && /canal|pieza_codigo|campana|mensaje_inicial/.test(r.error.message)) throw new Error(MENSAJE_FALTA_13);

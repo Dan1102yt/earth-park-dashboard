@@ -14,6 +14,7 @@
 - **Precios**: aquí se cambian precios y costos de cada actividad, el itinerario y las fotos por defecto de cada plan, y los descuentos. Es la fuente única.
 - **Cotizaciones → Nueva**: eliges el plan, las fechas y quiénes vienen (adultos, niños de 5+ y menores de 5, que no pagan). Puedes quitar o agregar actividades por día, cambiar el precio solo para esa cotización, elegir fotos (web, Drive o subidas) y editar el saludo.
 - **PDF**: guarda la cotización, descarga la propuesta y deja una copia en Supabase Storage (`videos/cotizaciones/`) para enviarla por WhatsApp.
+- **Numeración**: las cotizaciones nuevas siguen desde la 169 (`ULTIMO_NUMERO_EXTERNO` en `calculo.js`). Una cotización subida en PDF conserva su número si está libre. Lo pone el panel al guardar; si algo más crea cotizaciones (el agente de WhatsApp), debe usar la misma regla.
 - **Celebración**: agrega un cumpleaños o aniversario con su tarjeta, su foto y su precio aparte.
 - **Recorridos a elección**: dos o tres opciones con foto entre las que el cliente elige.
 - **Textos de la propuesta**: título de la portada, qué incluye, plazo para confirmar y cambio de fecha. Lo que dejes vacío se llena solo. Cambio de fecha: si faltan 7 días o menos para la llegada no se puede cambiar; si faltan más, la regla normal (`propuesta.js`).

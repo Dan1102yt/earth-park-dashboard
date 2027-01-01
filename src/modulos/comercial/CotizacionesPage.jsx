@@ -132,7 +132,7 @@ export default function CotizacionesPage() {
             return (
               <button key={c.id} onClick={() => setAbierta(c)} className="glass-card-hover p-4 text-left">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-gray-400">N° {c.numero}{c.origen === "whatsapp" ? " · WhatsApp" : ""}{c.cliente?.propuesta?.numero_pdf ? ` · PDF N° ${c.cliente.propuesta.numero_pdf}` : ""}</span>
+                  <span className="text-xs text-gray-400">N° {c.numero}{c.origen === "whatsapp" ? " · WhatsApp" : ""}{c.cliente?.propuesta?.numero_pdf && c.cliente.propuesta.numero_pdf !== String(c.numero) ? ` · PDF N° ${c.cliente.propuesta.numero_pdf}` : ""}</span>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ background: `${e.color}22`, color: e.color }}>{e.nombre}</span>
                 </div>
                 <p className="text-white font-semibold mt-1 truncate">{c.cliente?.nombre || "Sin nombre"}</p>

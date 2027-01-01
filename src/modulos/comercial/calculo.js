@@ -18,6 +18,17 @@ export const ESTADOS = {
   descartada: { nombre: "Descartada", color: "#f87171" },
 };
 
+// ── Numeración ──
+/** La última cotización hecha por fuera del panel. Las nuevas siguen desde aquí; las anteriores (61 en adelante) conservan su número. */
+export const ULTIMO_NUMERO_EXTERNO = 168;
+export const siguienteNumero = (mayor) => Math.max(ULTIMO_NUMERO_EXTERNO, Number(mayor) || 0) + 1;
+
+/** Número del PDF subido, si sirve como número del panel. Uno muy alto (un año o un teléfono mal leído) dañaría la numeración. */
+export function numeroDelPdf(cot, mayor) {
+  const k = Number(cot?.cliente?.propuesta?.numero_pdf) || 0;
+  return k >= 100 && k <= siguienteNumero(mayor) + 50 ? k : null;
+}
+
 export const CODIGO_GUIA = "GUI";
 /** Línea con el valor cerrado del plan, cuando la cotización se leyó de un PDF que no trae precio por actividad. */
 export const CODIGO_PLAN_PDF = "PDF";

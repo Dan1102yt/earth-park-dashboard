@@ -149,8 +149,8 @@ export function cotizacionDesdePdf(d, { planes, catalogo, pdfUrl = "", usuario =
   if (!s(d.telefono)) avisos.push("El PDF no trae el WhatsApp del cliente.");
   if (sinCosto.length) avisos.push(`Sin costo en el catálogo (el margen real es menor): ${sinCosto.join(", ")}.`);
   avisos.push("Las fotos no se copian del PDF: salen las del plan. Solo importan si vas a usar el PDF del panel.");
-  const repetida = numero && existentes.find((c) => c.cliente?.propuesta?.numero_pdf === numero);
-  if (repetida) avisos.push(`Ya habías subido el PDF N° ${numero}: es la cotización N° ${repetida.numero}.`);
+  const repetida = numero && existentes.find((c) => c.cliente?.propuesta?.numero_pdf === numero || c.numero === Number(numero));
+  if (repetida) avisos.push(`La N° ${numero} ya está en el panel: es la cotización N° ${repetida.numero}${repetida.cliente?.nombre ? ` (${repetida.cliente.nombre})` : ""}.`);
 
   const recorridos = (d.recorridos || []).filter((r) => s(r.titulo)).slice(0, 3).map((r) => ({ titulo: s(r.titulo), duracion: s(r.duracion), texto: s(r.texto) }));
   return {
