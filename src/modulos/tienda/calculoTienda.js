@@ -70,3 +70,48 @@ export function rangoDia(dia) {
 export const hoyISO = (f = new Date()) => {
   return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
 };
+
+const fechaLocal = (dia) => { const [a, m, d] = dia.split("-").map(Number); return new Date(a, m - 1, d); };
+
+/** Suma días a una fecha "YYYY-MM-DD" (acepta negativos). */
+export const sumarDias = (dia, k) => { const f = fechaLocal(dia); f.setDate(f.getDate() + k); return hoyISO(f); };
+
+/** Lunes de la semana (lunes a domingo) a la que pertenece una fecha "YYYY-MM-DD". */
+export const lunesDe = (dia) => sumarDias(dia, -((fechaLocal(dia).getDay() + 6) % 7));
+
+/** Inicio y fin (ISO) de varias semanas seguidas desde un lunes. */
+export const rangoSemanas = (lunes, semanas = 1) => ({ desde: rangoDia(lunes).desde, hasta: rangoDia(sumarDias(lunes, 7 * semanas)).desde });
+
+/** "28 dic – 3 ene 2027" */
+export function textoSemana(lunes) {
+  const corto = (dia) => { const f = fechaLocal(dia); return `${f.getDate()} ${MESES[f.getMonth()]}`; };
+  const domingo = sumarDias(lunes, 6);
+  return `${corto(lunes)} – ${corto(domingo)} ${domingo.slice(0, 4)}`;
+}
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** Agrupa ventas con una clave que sale de su día local. Conserva el orden de la lista. */
+function agrupar(ventas, clave) {
+  const grupos = new Map();
+  for (const v of ventas) {
+    const k = clave(hoyISO(new Date(v.fecha)));
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(v);
+  }
+  return grupos;
+}
+export const ventasPorDia = (ventas) => agrupar(ventas, (d) => d);
+export const ventasPorSemana = (ventas) => agrupar(ventas, lunesDe);
+
+/** Productos vendidos, del que más unidades vendió al que menos. */
+export function productosVendidos(ventas) {
+  const porNombre = new Map();
+  for (const i of ventas.flatMap((v) => v.items || [])) {
+    const x = porNombre.get(i.nombre) || { nombre: i.nombre, cantidad: 0, total: 0, faltaPrecio: false };
+    x.cantidad += n(i.cantidad);
+    x.total += n(i.precio) * n(i.cantidad);
+    x.faltaPrecio = x.faltaPrecio || i.precio == null;
+    porNombre.set(i.nombre, x);
+  }
+  return [...porNombre.values()].sort((a, b) => b.cantidad - a.cantidad || b.total - a.total);
+}

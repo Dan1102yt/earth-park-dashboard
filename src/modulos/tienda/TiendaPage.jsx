@@ -1,12 +1,15 @@
 // Caja de la tienda de souvenirs: tocar productos, elegir cómo pagan y registrar la venta.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Minus, Plus, Trash2, Check, Banknote, KeyRound, ArrowLeftRight, ShoppingBag, PackagePlus, Pencil } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Minus, Plus, Trash2, Check, Banknote, KeyRound, ArrowLeftRight, ShoppingBag, PackagePlus, History, Store } from "lucide-react";
 import { useAuth } from "../../compartido/contexto/AuthContext";
 import PageHeader from "../../compartido/componentes/PageHeader";
 import { formatCOP } from "../../compartido/utilidades/formatCOP";
 import { cargarProductos, ventasDelRango, guardarVenta, actualizarVenta, ventasSinPrecio, borrarVenta } from "./datos";
-import { METODOS, totalCarrito, unidadesCarrito, vueltoEfectivo, resumenVentas, agregarAlCarrito, rangoDia, hoyISO, faltaPrecio, numeroONada } from "./calculoTienda";
+import { METODOS, totalCarrito, unidadesCarrito, vueltoEfectivo, agregarAlCarrito, rangoDia, hoyISO, faltaPrecio, numeroONada } from "./calculoTienda";
 import EditarVenta from "./EditarVenta";
+import HistorialVentas from "./HistorialVentas";
+import { ListaVentas, ResumenVentas } from "./ListaVentas";
 
 const ICONOS = { efectivo: Banknote, llave: KeyRound, transferencia: ArrowLeftRight };
 // Atajos de billetes para el efectivo recibido
@@ -17,6 +20,11 @@ const campo = "w-full bg-black/30 border border-emerald-900/60 rounded-xl px-3 p
 export default function TiendaPage() {
   const { usuario } = useAuth();
   const esAdmin = usuario?.rol === "admin";
+  // La vista va en la dirección (/tienda?ver=historial&fecha=…): la cuenta a medias no se pierde al consultar
+  const [params, setParams] = useSearchParams();
+  const enHistorial = params.get("ver") === "historial";
+  const verHistorial = (fecha) => setParams({ ver: "historial", ...(fecha ? { fecha } : {}) });
+  const [version, setVersion] = useState(0); // sube al cambiar o borrar una venta, para recargar el historial
   const [productos, setProductos] = useState([]);
   const [carrito, setCarrito] = useState([]);
   const [metodo, setMetodo] = useState("efectivo");
@@ -49,7 +57,7 @@ export default function TiendaPage() {
   const total = totalCarrito(carrito);
   const pendiente = faltaPrecio(carrito);
   const vuelto = pendiente ? null : vueltoEfectivo(total, recibido);
-  const resumen = useMemo(() => resumenVentas(ventas), [ventas]);
+  const totalDia = ventas.reduce((s, v) => s + (Number(v.total) || 0), 0);
 
   const tocar = (p) => {
     if (p.precio == null) return;
@@ -90,6 +98,7 @@ export default function TiendaPage() {
     const v = await actualizarVenta(venta.id, cambios);
     setVentas((l) => l.map((x) => (x.id === v.id ? v : x)));
     setEditando(null);
+    setVersion((k) => k + 1);
     cargarSinPrecio();
     setAviso(`Venta actualizada: ${formatCOP(v.total)}`);
     setTimeout(() => setAviso(""), 3000);
@@ -97,21 +106,32 @@ export default function TiendaPage() {
 
   const quitarVenta = async (v) => {
     if (!window.confirm(`¿Borrar la venta de ${formatCOP(v.total)}?`)) return;
-    try { await borrarVenta(v.id); setVentas((l) => l.filter((x) => x.id !== v.id)); cargarSinPrecio(); } catch (e) { setError(e.message); }
+    try { await borrarVenta(v.id); setVentas((l) => l.filter((x) => x.id !== v.id)); setVersion((k) => k + 1); cargarSinPrecio(); } catch (e) { setError(e.message); }
   };
 
   return (
     <div className="max-w-5xl mx-auto pb-24">
       <PageHeader title="Tienda" subtitle="Caja de souvenirs: toca el producto, elige cómo pagan y registra." />
+      <div className="flex gap-2 mb-4">
+        {[[false, "Caja", Store], [true, "Historial", History]].map(([h, titulo, Icono]) => (
+          <button key={titulo} onClick={() => (h ? verHistorial() : setParams({}))} aria-pressed={enHistorial === h}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold ${enHistorial === h ? "border-lime-400 text-lime-300 bg-lime-400/10" : "border-white/10 text-gray-400"}`}>
+            <Icono className="w-4 h-4" /> {titulo}
+          </button>
+        ))}
+      </div>
       {error && <p className="text-sm text-amber-300 glass-card p-3 mb-4">{error}</p>}
       {aviso && <p className="text-sm text-lime-300 glass-card p-3 mb-4 flex items-center gap-2"><Check className="w-4 h-4" /> {aviso}</p>}
       {sinPrecio.length > 0 && (
-        <button onClick={() => { setDia(hoyISO(new Date(sinPrecio[0].fecha))); document.getElementById("ventas-dia")?.scrollIntoView({ behavior: "smooth" }); }}
+        <button onClick={() => verHistorial(hoyISO(new Date(sinPrecio[0].fecha)))}
           className="w-full text-left text-sm text-amber-300 glass-card p-3 mb-4">
-          {sinPrecio.length === 1 ? "Hay 1 venta" : `Hay ${sinPrecio.length} ventas`} con productos sin precio. Toca para ver {sinPrecio.length === 1 ? "su día" : "la más antigua"}.
+          {sinPrecio.length === 1 ? "Hay 1 venta" : `Hay ${sinPrecio.length} ventas`} con productos sin precio. Toca para ver {sinPrecio.length === 1 ? "su semana" : "la más antigua"}.
         </button>
       )}
 
+      {enHistorial ? (
+        <HistorialVentas fecha={params.get("fecha")} onFecha={verHistorial} esAdmin={esAdmin} version={version} onEditar={setEditando} onBorrar={quitarVenta} />
+      ) : (<>
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Productos */}
         <section className="lg:col-span-3">
@@ -200,6 +220,11 @@ export default function TiendaPage() {
           <label className="block text-xs text-gray-400">Fecha de la venta
             <input type="date" className={`${campo} mt-1`} value={dia} max={hoyISO()} onChange={(e) => setDia(e.target.value || hoyISO())} />
           </label>
+          {dia !== hoyISO() && (
+            <p className="text-xs text-amber-300">Esta venta quedará con fecha de otro día.
+              <button onClick={() => setDia(hoyISO())} className="underline ml-1 py-1">Volver a hoy</button>
+            </p>
+          )}
 
           <button onClick={registrar} disabled={!carrito.length || ocupado}
             className="w-full btn-primary py-3 text-base disabled:opacity-40">{ocupado ? "Guardando…" : "Registrar venta"}</button>
@@ -207,45 +232,16 @@ export default function TiendaPage() {
       </div>
 
       {/* Ventas del día */}
-      <section id="ventas-dia" className="mt-6 glass-card p-4">
+      <section className="mt-6 glass-card p-4">
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-sm font-bold text-lime-300 uppercase tracking-wide">Ventas del {dia === hoyISO() ? "día" : dia}</h2>
-          <span className="text-lime-300 font-bold">{formatCOP(resumen.total)}</span>
+          <span className="text-lime-300 font-bold">{formatCOP(totalDia)}</span>
         </div>
-        <div className="grid grid-cols-3 gap-2 text-center mb-3">
-          {Object.entries(METODOS).map(([k, v]) => (
-            <div key={k} className="rounded-xl bg-black/20 p-2">
-              <p className="text-[11px] text-gray-500">{v}</p>
-              <p className="text-sm text-gray-200 font-semibold">{formatCOP(resumen.porMetodo[k] || 0)}</p>
-            </div>
-          ))}
-        </div>
-        {esAdmin && resumen.cantidad > 0 && (
-          <p className="text-xs text-gray-400 mb-3">
-            Utilidad: <span className="text-lime-300 font-semibold">{formatCOP(resumen.utilidad)}</span>
-            {resumen.sinCosto > 0 && <span className="text-amber-300"> · {resumen.sinCosto} venta(s) con productos sin precio o costo no cuentan</span>}
-          </p>
-        )}
-        {!ventas.length ? <p className="text-sm text-gray-500">Aún no hay ventas este día.</p> : (
-          <div className="space-y-2">
-            {ventas.map((v) => (
-              <div key={v.id} className="flex items-start gap-3 text-sm border-t border-white/5 pt-2">
-                <div className="flex-1 min-w-0">
-                  <p className="text-gray-200">{(v.items || []).map((i) => `${i.cantidad}× ${i.nombre}`).join(", ")}</p>
-                  <p className="text-xs text-gray-500">
-                    {new Date(v.fecha).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })} · {METODOS[v.metodo_pago] || v.metodo_pago}
-                    {v.recibido ? ` · pagó ${formatCOP(v.recibido)}${v.vuelto == null ? "" : `, vuelto ${formatCOP(v.vuelto)}`}` : ""}{v.nota ? ` · ${v.nota}` : ""}
-                  </p>
-                  {faltaPrecio(v.items) && <p className="text-xs text-amber-300">Falta precio{esAdmin ? ": toca el lápiz para ponerlo" : ""}</p>}
-                </div>
-                <span className="text-white font-semibold whitespace-nowrap">{formatCOP(v.total)}</span>
-                {esAdmin && <button onClick={() => setEditando(v)} className={`p-1 hover:text-lime-300 ${faltaPrecio(v.items) ? "text-amber-300" : "text-gray-400"}`} aria-label="Poner precios"><Pencil className="w-4 h-4" /></button>}
-                {esAdmin && <button onClick={() => quitarVenta(v)} className="p-1 text-gray-600 hover:text-red-400" aria-label="Borrar venta"><Trash2 className="w-4 h-4" /></button>}
-              </div>
-            ))}
-          </div>
-        )}
+        <ResumenVentas ventas={ventas} esAdmin={esAdmin} />
+        {!ventas.length ? <p className="text-sm text-gray-500">Aún no hay ventas este día.</p>
+          : <ListaVentas ventas={ventas} esAdmin={esAdmin} onEditar={setEditando} onBorrar={quitarVenta} />}
       </section>
+      </>)}
       {editando && <EditarVenta venta={editando} onGuardar={guardarPrecios} onCerrar={() => setEditando(null)} />}
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { totalCarrito, vueltoEfectivo, utilidadVenta, resumenVentas, agregarAlCarrito, aplicarPrecios, faltaPrecio } from "../src/modulos/tienda/calculoTienda";
+import { totalCarrito, vueltoEfectivo, utilidadVenta, resumenVentas, agregarAlCarrito, aplicarPrecios, faltaPrecio, lunesDe, sumarDias, rangoSemanas, textoSemana, ventasPorDia, ventasPorSemana, productosVendidos } from "../src/modulos/tienda/calculoTienda";
 
 describe("caja de la tienda", () => {
   it("suma el carrito (2 pocillos a 18k + arete 10k)", () => {
@@ -42,5 +42,33 @@ describe("caja de la tienda", () => {
   it("agregar el mismo producto suma cantidad", () => {
     const a = agregarAlCarrito([], { clave: "x", precio: 2000 });
     expect(agregarAlCarrito(a, { clave: "x", precio: 2000 })[0].cantidad).toBe(2);
+  });
+});
+
+describe("historial de ventas por semana", () => {
+  const venta = (a, m, d, h, items, min = 0) => ({ fecha: new Date(a, m - 1, d, h, min).toISOString(), items });
+  it("la semana va de lunes a domingo, también al cambiar de año", () => {
+    expect(lunesDe("2027-01-01")).toBe("2026-12-28");
+    expect(lunesDe("2026-12-28")).toBe("2026-12-28");
+    expect(lunesDe("2027-01-03")).toBe("2026-12-28");
+    expect(lunesDe("2027-01-04")).toBe("2027-01-04");
+    expect(sumarDias("2026-12-28", 7)).toBe("2027-01-04");
+    expect(textoSemana("2026-12-28")).toBe("28 dic – 3 ene 2027");
+    expect(rangoSemanas("2026-12-28").hasta).toBe(new Date(2027, 0, 4).toISOString());
+  });
+  it("agrupa por día y semana locales, incluso casi a medianoche", () => {
+    const l = [venta(2027, 1, 4, 0, []), venta(2027, 1, 3, 23, [], 59), venta(2027, 1, 3, 9, []), venta(2026, 12, 28, 0, [])];
+    expect([...ventasPorSemana(l)].map(([k, v]) => [k, v.length])).toEqual([["2027-01-04", 1], ["2026-12-28", 3]]);
+    expect([...ventasPorDia(l)].map(([k, v]) => [k, v.length])).toEqual([["2027-01-04", 1], ["2027-01-03", 2], ["2026-12-28", 1]]);
+  });
+  it("suma los productos vendidos y marca los que no tienen precio", () => {
+    const r = productosVendidos([
+      { items: [{ nombre: "Pintura", cantidad: 1, precio: null }, { nombre: "Arepa", cantidad: 2, precio: 2000 }] },
+      { items: [{ nombre: "Arepa", cantidad: 3, precio: 2500 }] },
+    ]);
+    expect(r).toEqual([
+      { nombre: "Arepa", cantidad: 5, total: 11500, faltaPrecio: false },
+      { nombre: "Pintura", cantidad: 1, total: 0, faltaPrecio: true },
+    ]);
   });
 });

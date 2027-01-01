@@ -24,8 +24,17 @@ export async function guardarProducto(p, quien) {
 }
 export const borrarProducto = async (id) => revisar(await sb().from("tienda_productos").delete().eq("id", id));
 
-export const ventasDelRango = async (desde, hasta) =>
-  revisar(await sb().from("tienda_ventas").select("*").gte("fecha", desde).lt("fecha", hasta).order("fecha", { ascending: false }));
+// Supabase entrega máximo 1.000 filas por consulta: se piden por tandas para que los totales queden completos
+const TANDA = 1000;
+export async function ventasDelRango(desde, hasta) {
+  const todas = [];
+  for (;;) {
+    const filas = revisar(await sb().from("tienda_ventas").select("*").gte("fecha", desde).lt("fecha", hasta)
+      .order("fecha", { ascending: false }).order("id").range(todas.length, todas.length + TANDA - 1));
+    todas.push(...filas);
+    if (filas.length < TANDA) return todas;
+  }
+}
 
 export const guardarVenta = async (v) => revisar(await sb().from("tienda_ventas").insert(v).select().single());
 export const actualizarVenta = async (id, cambios) => revisar(await sb().from("tienda_ventas").update(cambios).eq("id", id).select().single());
