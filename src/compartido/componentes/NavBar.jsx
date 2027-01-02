@@ -320,12 +320,15 @@ export default function NavBar() {
       {/* Hoja "Más": el resto de secciones y las herramientas de marketing */}
       {mas && (
         <div className="lg:hidden fixed inset-0 z-30 bg-black/60" onClick={() => setMas(false)}>
-          <div className="absolute left-0 right-0 bottom-0 rounded-t-3xl px-4 pt-3 pb-24 space-y-4"
-            style={{ background: "rgb(var(--hoja))", borderTop: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
+          {/* La altura descuenta el encabezado: si no cabe todo, la lista se desplaza por dentro */}
+          <div className="absolute left-0 right-0 bottom-0 rounded-t-3xl flex flex-col"
+            style={{ maxHeight: "calc(100% - 4rem - env(safe-area-inset-top))", background: "rgb(var(--hoja))", borderTop: "1px solid rgb(var(--verde-borde) / 0.35)" }} onClick={(e) => e.stopPropagation()}>
+            <div className="relative flex items-center flex-shrink-0 h-11">
               <span className="w-10 h-1 rounded-full bg-white/20 mx-auto" />
-              <button onClick={() => setMas(false)} className="absolute right-4 top-3 text-gray-400 p-1"><X className="w-5 h-5" /></button>
+              <button onClick={() => setMas(false)} aria-label="Cerrar" className="absolute right-2 top-0 h-11 w-11 flex items-center justify-center text-gray-400"><X className="w-5 h-5" /></button>
             </div>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 space-y-4"
+              style={{ paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
             {GRUPOS.map((g) => {
               const items = g.items.filter((t) => !PRINCIPALES.includes(t.path));
               if (!items.length) return null;
@@ -337,7 +340,7 @@ export default function NavBar() {
                       const Icon = tab.icon;
                       return (
                         <Link key={tab.path} to={tab.path}
-                          className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl text-xs font-medium border ${isActive(tab.path) ? "text-emerald-300 border-emerald-500/50 bg-emerald-500/10" : "text-gray-200 border-white/10 bg-white/5"}`}>
+                          className={`flex flex-col items-center text-center gap-1.5 px-1 py-3 rounded-2xl text-xs font-medium border ${isActive(tab.path) ? "text-emerald-300 border-emerald-500/50 bg-emerald-500/10" : "text-gray-200 border-white/10 bg-white/5"}`}>
                           <Icon className="w-6 h-6" /> {tab.label}
                         </Link>
                       );
@@ -353,7 +356,7 @@ export default function NavBar() {
                   const Icon = tab.icon;
                   return (
                     <Link key={tab.path} to={tab.path}
-                      className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl text-xs font-medium border ${isActive(tab.path) ? "text-lime-300 border-lime-500/50 bg-lime-500/10" : "text-gray-200 border-white/10 bg-white/5"}`}>
+                      className={`flex flex-col items-center text-center gap-1.5 px-1 py-3 rounded-2xl text-xs font-medium border ${isActive(tab.path) ? "text-lime-300 border-lime-500/50 bg-lime-500/10" : "text-gray-200 border-white/10 bg-white/5"}`}>
                       <Icon className="w-6 h-6" /> {tab.label}
                     </Link>
                   );
@@ -363,6 +366,7 @@ export default function NavBar() {
             <div className="flex items-center justify-center gap-4 text-gray-500">
               <a href="https://www.instagram.com/earthpark.co" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="p-2"><InstagramIcon className="w-5 h-5" /></a>
               <a href="https://www.tiktok.com/@earthpark.co" target="_blank" rel="noopener noreferrer" aria-label="TikTok" className="p-2"><TikTokIcon className="w-5 h-5" /></a>
+            </div>
             </div>
           </div>
         </div>
