@@ -63,3 +63,14 @@ En el detalle de cada reserva con noche (y en **Hospedaje → Reservas con hospe
 - Cada cotización guarda el precio y el costo del momento: si mañana cambia el catálogo, las cotizaciones viejas no cambian.
 - El costo y el margen solo se ven en el panel, nunca en el PDF.
 - Cada habitación es una línea `habitacion_noche`: precio por noche × noches. Al reservar, su costo pasa a egresos como "alojamiento".
+
+## Egresos por área y margen de cada reserva
+
+En el detalle de la reserva, los egresos salen agrupados por área y abajo está **Margen por área** (venta, egresos, ganancia y margen de cada una). Reglas en `src/modulos/reservas/margenPorArea.js`:
+
+- El área de un egreso sale de su categoría: cocina, desayuno, cena y bebida son gastronomía; alojamiento es hospedaje; evento y guía son experiencias (también el paseo en lancha); mantenimiento, insumos y otro son generales.
+- Compras de comida: un egreso por recibo, con la parte (%) que es de la reserva. El resto no se carga.
+- Si ya hay compras reales, "Ya está en las compras" deja en $0 el costo calculado de esa comida para no sumarla dos veces. "Recalcular" lo respeta.
+- La venta de cada área sale de los precios de la cotización. Si vino de un PDF con un solo valor, se reparte con los precios del catálogo y la tarifa de las habitaciones, y se marca como estimada. En Noche con desayuno, la parte del desayuno es venta de gastronomía.
+- "Ajustar venta" guarda el reparto a mano en `reserva.ingresos_area` y manda sobre el cálculo.
+- Un área con venta y sin egresos muestra "Faltan egresos" y no compite por el mejor margen.

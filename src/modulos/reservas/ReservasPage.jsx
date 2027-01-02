@@ -16,7 +16,9 @@ import ImportarDatos from "../../compartido/componentes/ImportarDatos";
 import EditarReserva from "./EditarReserva";
 import HospedajeReserva from "../hospedaje/HospedajeReserva";
 import { nombreCanal } from "../../compartido/utilidades/origenReservas";
-import { MODELO_CLAUDE } from "../../configuracion/modelosIA";
+import { llamarClaudeStream } from "../marketing/agente/agenteApi";
+import MargenPorArea from "./MargenPorArea";
+import { AREAS, CATEGORIAS_EGRESO, CATEGORIAS_POR_AREA, areaDeEgreso, comidaDoble, cubrirConCompras, descubrir, parteDelRecibo } from "./margenPorArea";
 import {
   CalendarDays,
   Calculator,
@@ -50,16 +52,18 @@ const estadoMap = {
   pendiente:{ variant: "danger",  label: "Pendiente" },
 };
 
-const CATEGORIAS_EGRESO = [
-  "cocina", "desayuno", "cena", "bebida", "evento",
-  "transporte", "guía", "alojamiento", "mantenimiento", "insumos", "otro",
-];
+const OpcionesCategoria = () => AREAS.map((a) => (
+  <optgroup key={a.id} label={a.nombre}>
+    {CATEGORIAS_POR_AREA[a.id].map((c) => <option key={c} value={c}>{c}</option>)}
+  </optgroup>
+));
 
 const emptyEgreso = {
   item: "",
   categoria: "cocina",
   tipo: "operativo",
   valor_cop: 0,
+  parte_pct: 100, // qué parte del recibo es de esta reserva
   tiene_recibo: false,
   proveedor: "",
   notas: "",
@@ -135,8 +139,10 @@ export default function ReservasPage() {
   // Egresos for selected reserva
   const reservaEgresos = useMemo(() => {
     if (!selectedReserva) return [];
-    return state.egresos.filter((e) => e.reserva_id === selectedReserva.reserva_id);
+    const orden = (e) => AREAS.findIndex((a) => a.id === areaDeEgreso(e));
+    return state.egresos.filter((e) => e.reserva_id === selectedReserva.reserva_id).sort((a, b) => orden(a) - orden(b));
   }, [state.egresos, selectedReserva]);
+  const comidaRepetida = useMemo(() => comidaDoble(reservaEgresos), [reservaEgresos]);
 
   const dayColor = (day) => {
     const rs = dayReservas[day];
@@ -164,13 +170,16 @@ export default function ReservasPage() {
 
   // ── Egreso handlers ──
   const handleAddEgreso = () => {
-    if (!nuevoEgreso.item.trim() || nuevoEgreso.valor_cop <= 0) return;
+    const { parte_pct, ...datos } = nuevoEgreso;
+    const valor = parteDelRecibo(datos.valor_cop, parte_pct);
+    if (!datos.item.trim() || valor <= 0) return;
     const egreso = {
-      ...nuevoEgreso,
+      ...datos,
       egreso_id: `eg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       reserva_id: selectedReserva.reserva_id,
       fecha: new Date().toISOString().split("T")[0],
-      valor_cop: parseInt(nuevoEgreso.valor_cop) || 0,
+      valor_cop: valor,
+      ...(valor !== datos.valor_cop ? { total_recibo: datos.valor_cop, parte_pct } : {}),
     };
     dispatch({ type: "ADD_EGRESO", payload: egreso });
     setNuevoEgreso({ ...emptyEgreso });
@@ -232,6 +241,7 @@ export default function ReservasPage() {
         ...editingEgresoData,
         valor_cop: parseInt(editingEgresoData.valor_cop) || 0,
         ...(editingEgresoData.auto ? { editado: true } : {}),
+        ...(editingEgresoData.cubierto && parseInt(editingEgresoData.valor_cop) > 0 ? { cubierto: false } : {}), // le puso lo pagado a mano
       },
     });
     setEditingEgresoId(null);
@@ -253,54 +263,32 @@ export default function ReservasPage() {
     setScanError('');
 
     try {
-      const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY;
-      if (!apiKey) {
-        throw new Error('API key no configurada. Agrega VITE_ANTHROPIC_API_KEY en el archivo .env');
-      }
-
       const base64 = await fileToBase64(file);
       const mediaType = (file.type && file.type.startsWith('image/')) ? file.type : 'image/jpeg';
 
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify({
-          model: MODELO_CLAUDE,
-          max_tokens: 1024,
-          messages: [{
-            role: 'user',
-            content: [
-              {
-                type: 'image',
-                source: { type: 'base64', media_type: mediaType, data: base64 },
-              },
-              {
-                type: 'text',
-                text: `Analiza este recibo o factura de compra colombiano y extrae los datos. Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código.
+      const data = await llamarClaudeStream(undefined, {
+        max_tokens: 1024,
+        messages: [{
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              source: { type: 'base64', media_type: mediaType, data: base64 },
+            },
+            {
+              type: 'text',
+              text: `Analiza este recibo o factura de compra colombiano y extrae los datos. Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código.
 
 Si la imagen ES legible devuelve:
-{"legible":true,"fecha":"YYYY-MM-DD","monto":número_entero_sin_puntos,"categoria":"cocina"|"desayuno"|"cena"|"bebida"|"evento"|"transporte"|"guía"|"mantenimiento"|"insumos"|"otro","descripcion":"descripción breve del gasto","proveedor":"nombre del establecimiento o proveedor"}
+{"legible":true,"fecha":"YYYY-MM-DD","monto":número_entero_sin_puntos,"categoria":"cocina"|"desayuno"|"cena"|"bebida"|"evento"|"transporte"|"guía"|"alojamiento"|"mantenimiento"|"insumos"|"otro","descripcion":"descripción breve del gasto","proveedor":"nombre del establecimiento o proveedor"}
 
 Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) devuelve:
 {"legible":false,"error":"descripción específica del problema"}`,
-              },
-            ],
-          }],
-        }),
+            },
+          ],
+        }],
       });
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error?.message || `Error de API (${response.status})`);
-      }
-
-      const data = await response.json();
-      const rawText = data.content?.[0]?.text || '';
+      const rawText = data.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       if (!jsonMatch) throw new Error('Respuesta inesperada del modelo');
 
@@ -315,6 +303,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
         item: parsed.descripcion || '',
         categoria: CATEGORIAS_EGRESO.includes(parsed.categoria) ? parsed.categoria : 'otro',
         tipo: 'operativo',
+        parte_pct: 100,
         valor_cop: Number.isFinite(parsed.monto) ? Math.round(parsed.monto) : 0,
         tiene_recibo: true,
         proveedor: parsed.proveedor || '',
@@ -644,9 +633,14 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                 </div>
 
                 {reservaEgresos.length > 0 ? (
-                  <div className="max-h-48 overflow-y-auto space-y-1.5">
-                    {reservaEgresos.map((eg) => (
+                  <div className="max-h-72 overflow-y-auto space-y-1.5">
+                    {reservaEgresos.map((eg, i) => (
                       <div key={eg.egreso_id}>
+                        {(i === 0 || areaDeEgreso(reservaEgresos[i - 1]) !== areaDeEgreso(eg)) && (
+                          <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold pt-1.5 pb-0.5">
+                            {AREAS.find((a) => a.id === areaDeEgreso(eg)).nombre}
+                          </p>
+                        )}
                         {editingEgresoId === eg.egreso_id ? (
                           /* ── Inline Edit Form ── */
                           <div className="bg-sky-500/5 border border-sky-500/20 rounded-lg p-3 space-y-2 animate-fade-in">
@@ -663,7 +657,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                                 onChange={(e) => setEditingEgresoData((d) => ({ ...d, categoria: e.target.value }))}
                                 className="text-xs py-1.5 px-2"
                               >
-                                {CATEGORIAS_EGRESO.map((c) => <option key={c} value={c}>{c}</option>)}
+                                <OpcionesCategoria />
                               </select>
                               <select
                                 value={editingEgresoData.tipo}
@@ -724,14 +718,21 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                               <span className="text-[10px] text-gray-600">
                                 {eg.categoria} · {eg.tipo}
                                 {eg.tiene_recibo && " · ✓ recibo"}
+                                {eg.total_recibo > 0 && ` · parte de ${formatCOP(eg.total_recibo)}`}
+                                {eg.cubierto && " · ya está en las compras"}
                               </span>
+                              {eg.cubierto && (
+                                <button type="button" onClick={() => dispatch({ type: "UPDATE_EGRESO", payload: descubrir(eg) })} className="text-[11px] text-sky-400 py-1 block">
+                                  Volver a sumar {formatCOP(eg.valor_calculado)}
+                                </button>
+                              )}
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0">
                               <span className="text-gray-200 font-mono text-xs">{formatCOP(eg.valor_cop)}</span>
                               <button
                                 type="button"
                                 onClick={() => startEditEgreso(eg)}
-                                className="opacity-0 group-hover:opacity-100 text-gray-500 hover:text-sky-400 p-0.5 transition-all"
+                                className="sm:opacity-0 sm:group-hover:opacity-100 text-gray-500 hover:text-sky-400 p-0.5 transition-all"
                                 title="Editar"
                               >
                                 <Pencil className="w-3 h-3" />
@@ -744,6 +745,23 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                   </div>
                 ) : (
                   <p className="text-xs text-gray-600 italic">Sin egresos registrados</p>
+                )}
+
+                {comidaRepetida.length > 0 && (
+                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 space-y-1.5">
+                    <p className="text-[11px] text-amber-300 leading-snug">
+                      Ya registraste compras de comida. Si estas comidas se hicieron con esas compras, quítales el costo calculado para no sumarlas dos veces. Las que le pagaste a un proveedor, déjalas.
+                    </p>
+                    {comidaRepetida.map((eg) => (
+                      <div key={eg.egreso_id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-gray-300 min-w-0">{eg.item} · {formatCOP(eg.valor_cop)}</span>
+                        <button type="button" onClick={() => dispatch({ type: "UPDATE_EGRESO", payload: cubrirConCompras(eg) })}
+                          className="flex-shrink-0 text-[11px] text-amber-300 border border-amber-500/30 rounded-lg px-2 py-1.5">
+                          Ya está en las compras
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 {/* Hidden file input for receipt scanning */}
@@ -786,7 +804,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                         onChange={(e) => setNuevoEgreso((d) => ({ ...d, categoria: e.target.value }))}
                         className="text-xs py-1.5 px-2"
                       >
-                        {CATEGORIAS_EGRESO.map((c) => <option key={c} value={c}>{c}</option>)}
+                        <OpcionesCategoria />
                       </select>
                       <select
                         value={nuevoEgreso.tipo}
@@ -805,6 +823,14 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                       className="text-xs py-1.5 px-2"
                       placeholder="Valor COP"
                     />
+                    <label className="flex items-center justify-between gap-2 text-xs text-gray-400">
+                      <span>¿Qué parte es de esta reserva? (%)</span>
+                      <input type="number" inputMode="decimal" min="0" max="100" value={nuevoEgreso.parte_pct} onFocus={numFocusSelect}
+                        onChange={(e) => setNuevoEgreso((d) => ({ ...d, parte_pct: e.target.value }))} className="text-xs py-1.5 px-2 !w-20 text-right" />
+                    </label>
+                    {Number(nuevoEgreso.parte_pct) !== 100 && nuevoEgreso.valor_cop > 0 && (
+                      <p className="text-[11px] text-emerald-400">Se cargan {formatCOP(parteDelRecibo(nuevoEgreso.valor_cop, nuevoEgreso.parte_pct))} a la reserva.</p>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="text"
@@ -873,6 +899,9 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                   </div>
                 )}
               </div>
+
+              <MargenPorArea key={`margen-${selectedReserva.reserva_id}`} reserva={selectedReserva} egresos={reservaEgresos}
+                onCambiar={(r) => { dispatch({ type: "UPDATE_RESERVA", payload: r }); setSelectedReserva(r); }} />
 
               {/* Notas */}
               {selectedReserva.notas && (
