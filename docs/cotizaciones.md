@@ -74,3 +74,12 @@ En el detalle de la reserva, los egresos salen agrupados por área y abajo está
 - La venta de cada área sale de los precios de la cotización. Si vino de un PDF con un solo valor, se reparte con los precios del catálogo y la tarifa de las habitaciones, y se marca como estimada. En Noche con desayuno, la parte del desayuno es venta de gastronomía.
 - "Ajustar venta" guarda el reparto a mano en `reserva.ingresos_area` y manda sobre el cálculo.
 - Un área con venta y sin egresos muestra "Faltan egresos" y no compite por el mejor margen.
+
+### Egresos desde Excel
+
+Ruta recomendada: "Calcular egresos desde la cotización" al confirmar (estimado) y el Excel al terminar (lo pagado). Código en `src/modulos/reservas/egresosExcel.js`; el archivo se lee en el navegador y no se sube a ningún lado.
+
+- "Descargar plantilla" trae el cliente y las fechas. Una fila por producto, con ¿Va? en Sí, No o Parte (con su %). Lo que quede vacío en ¿Va? no se carga.
+- Al subirla se revisa antes de guardar. Se crea un egreso por recibo (fecha + proveedor) y categoría; los productos quedan en las notas.
+- Subirla otra vez reemplaza lo cargado antes con Excel (`desde_excel`). Lo escrito a mano no se toca.
+- También lee otros Excel que tengan las columnas Producto, Total y ¿Va?.

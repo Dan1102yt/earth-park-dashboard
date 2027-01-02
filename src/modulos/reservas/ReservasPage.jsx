@@ -18,6 +18,7 @@ import HospedajeReserva from "../hospedaje/HospedajeReserva";
 import { nombreCanal } from "../../compartido/utilidades/origenReservas";
 import { llamarClaudeStream } from "../marketing/agente/agenteApi";
 import MargenPorArea from "./MargenPorArea";
+import EgresosExcel from "./EgresosExcel";
 import { AREAS, CATEGORIAS_EGRESO, CATEGORIAS_POR_AREA, areaDeEgreso, comidaDoble, cubrirConCompras, descubrir, parteDelRecibo } from "./margenPorArea";
 import {
   CalendarDays,
@@ -789,6 +790,7 @@ Si la imagen NO es legible (borrosa, mal iluminada, cortada, o no es un recibo) 
                     {avisoCalculo && <p className="text-[11px] text-gray-400 leading-snug">{avisoCalculo}</p>}
                   </div>
                 )}
+                <EgresosExcel key={`excel-${selectedReserva.reserva_id}`} reserva={selectedReserva} egresos={reservaEgresos} dispatch={dispatch} />
                 {showEgresoForm ? (
                   <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-3 space-y-2 animate-fade-in">
                     <input
